@@ -1204,6 +1204,47 @@ body:has(#modalBack.open > [data-entry-dialog="guest-menu"]) #toast { visibility
 .schedule-variant-body .btn { min-height:44px; width:100%; white-space:normal; }
 @media(max-width:400px) { .schedule-controls { grid-template-columns:1fr; } }
 
+/* RU/EN: переключаются только названия ассортимента в карточке и окне пары. */
+.assortment-lang-row-wrap { flex-shrink:0; padding:6px 20px 0; display:flex; }
+.assortment-lang-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:1 1 auto; min-width:0; }
+.assortment-lang-hint { font-size:11px; line-height:1.35; color:var(--muted); min-width:0; }
+.assortment-lang-seg { display:inline-flex; flex:none; gap:2px; padding:2px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); }
+.assortment-lang-seg button { min-width:40px; min-height:32px; padding:4px 10px; border-radius:7px; background:transparent; color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.02em; }
+.assortment-lang-seg button:hover { color:var(--ink); }
+.assortment-lang-seg button[aria-pressed="true"] { background:var(--status-bg); color:var(--ink); box-shadow:inset 0 0 0 1px var(--status-line); }
+.assortment-lang-row.in-pair { margin:0 0 6px; }
+.assortment-lang-row.in-pair .assortment-lang-hint { font-size:12px; }
+@media(max-width:767px), (max-width:1019px) and (max-height:500px) {
+  .assortment-lang-row-wrap { padding:5px 12px 0; }
+  .assortment-lang-seg button { min-width:44px; min-height:44px; padding:6px 12px; font-size:13px; }
+}
+@media (min-width:600px) and (max-width:1019px) and (orientation:landscape) {
+  #modalBox[data-entry-dialog="pair"] .assortment-lang-seg button { min-width:40px; min-height:34px; padding:4px 10px; font-size:12px; }
+}
+
+/* «Закончить рейс»: блок в «Рейс и данные» и диалог подтверждения. */
+.settings-finish .btn { width:100%; min-height:48px; }
+.settings-finish .subtle { margin:0; }
+.finish-heading { align-items:flex-start; }
+.finish-heading h2 { font-size:22px; }
+.finish-flight-line { margin:0 0 10px; font-size:var(--text-body); overflow-wrap:anywhere; }
+.finish-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 0 14px; }
+.finish-stats > div { min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); }
+.finish-stats dt { color:var(--muted); font-size:12px; line-height:1.35; }
+.finish-stats dd { margin:2px 0 0; font-size:18px; font-weight:700; color:var(--ink); }
+.finish-lists { display:grid; gap:10px; }
+.finish-lists > section { padding:10px 12px; border:1px solid var(--line); border-radius:10px; }
+.finish-lists h3 { margin:0 0 6px; font-size:13px; color:var(--ink); }
+.finish-lists ul { margin:0; padding-left:18px; color:var(--ink-2); font-size:13px; line-height:1.45; }
+.finish-lists li + li { margin-top:4px; }
+.finish-scroll > .safety-note { margin:12px 0 0; }
+.finish-note { margin:12px 0 0; }
+.finish-actions .btn { flex:1 1 140px; }
+.finish-actions .btn.danger { flex:1 1 100%; min-height:48px; }
+@media(max-width:359px) {
+  .finish-stats { grid-template-columns:minmax(0,1fr); }
+}
+
 /* Independent from save status: shell availability is not an order backup. */
 .offline-panel { margin:0 28px 4px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
 .offline-panel summary { display:flex; align-items:center; gap:7px; cursor:pointer; min-height:36px; list-style:none; }
@@ -1336,6 +1377,7 @@ body:has(#modalBack.open > [data-entry-dialog="guest-menu"]) #toast { visibility
         <button type="button" class="step-tab" data-step="s2">🍲 Питание 2</button>
       </div>
 
+      <div id="assortmentLangRow" class="assortment-lang-row-wrap"></div>
       <div id="sheetQuickSummary" class="sheet-quick-summary"></div><div class="sheet-content" id="sheetContent" role="tabpanel"></div><div class="sheet-actions" id="sheetActions" aria-label="Действия с заказом"></div>
     </aside>
   </div>
@@ -1506,6 +1548,505 @@ async function initOfflineApp() {
   });
 }
 
+/* Завершение рейса: очищает заказы всех кресел и фактическую загрузку.
+   Настройки рациона, компоновка, дата и номер рейса сохраняются. */
+function finishFlightStats() {
+  const ids = getAllSeatIds();
+  const used = ids.filter(id => isSeatUsed(id)).length;
+  let positions = 0;
+  for (const n of [1, 2]) {
+    const stock = S.stock?.["s" + n];
+    if (!stock) continue;
+    positions += Object.keys(stock.z || {}).length + Object.keys(stock.m || {}).length;
+  }
+  return {total: ids.length, used, positions, clearable: used > 0 || positions > 0};
+}
+
+function resetFlightUiAfterFinish() {
+  const ids = getAllSeatIds();
+  activeSeatId = ids[0] || "1A";
+  activeStep = "guest";
+  serviceView = 1;
+  cabinQuery = "";
+  cabinFilter = "all";
+  if (typeof phoneSearchOpen !== "undefined") phoneSearchOpen = false;
+  if (typeof pairPick !== "undefined") pairPick = null;
+  if (typeof pairOrder !== "undefined") pairOrder = null;
+  if (typeof pendingReadback !== "undefined") pendingReadback = null;
+  if (typeof pendingSchedule !== "undefined") pendingSchedule = null;
+  if (typeof drinkCourseTarget !== "undefined") { drinkCourseTarget[1] = ""; drinkCourseTarget[2] = ""; }
+  activeDrinkCat = "sparkling";
+  if (typeof resetAssortmentLang === "function") resetAssortmentLang();
+}
+
+function finishFlightHtml() {
+  const date = String(S.date || "").split("-").reverse().join(".");
+  const st = finishFlightStats();
+  return `<div class="modal-heading finish-heading"><div><p class="equip-kicker">ЗАВЕРШЕНИЕ РЕЙСА</p><h2 id="finishFlightTitle">Закончить рейс?</h2></div><button type="button" class="icon-pill-btn" data-close-modal="1" aria-label="Закрыть">${uiIcon("close")}</button></div>
+    <div class="entry-dialog-scroll finish-scroll">
+      <p class="finish-flight-line"><strong>FV ${esc(S.flightNo)} · ${esc(date)}</strong></p>
+      <dl class="finish-stats">
+        <div><dt>Заполнено кресел</dt><dd>${st.used} из ${st.total}</dd></div>
+        <div><dt>Позиций загрузки</dt><dd>${st.positions}</dd></div>
+      </dl>
+      <div class="finish-lists">
+        <section><h3>Будет очищено</h3><ul>
+          <li>Заказы всех кресел: имена, аллергии, пожелания, режим отдыха, планшет</li>
+          <li>Блюда, напитки, десерты и статусы обслуживания</li>
+          <li>Фактическая загрузка по блюдам</li>
+        </ul></section>
+        <section><h3>Останется</h3><ul>
+          <li>Рацион, цикл меню и база питания</li>
+          <li>Компоновка салона и число рационов</li>
+          <li>Номер и дата рейса; другие сохранённые рейсы</li>
+        </ul></section>
+      </div>
+      ${st.clearable ? "" : '<p class="safety-note" id="finishNothingNote" role="status">Заказов и загрузки нет — очищать нечего.</p>'}
+      <p class="finish-note subtle">После завершения 15 секунд доступна отмена. Если заказы нужно сохранить, сначала скачайте JSON-копию.</p>
+    </div>
+    <div class="entry-dialog-actions finish-actions">
+      <button type="button" class="btn" data-close-modal data-modal-focus>Отмена</button>
+      <button type="button" class="btn" id="btnFinishBackup">Скачать JSON-копию</button>
+      <button type="button" class="btn danger" id="btnFinishConfirm"${st.clearable ? "" : " disabled"}>Закончить рейс</button>
+    </div>`;
+}
+
+let finishDialogOpen = false;
+
+function openFinishFlightDialog(opener) {
+  const modal = document.getElementById("modalBack");
+  const box = document.getElementById("modalBox");
+  if (!modal.classList.contains("open") && opener) opener.focus({preventScroll:true});
+  if (typeof restorePhoneTools === "function") restorePhoneTools();
+  box.innerHTML = finishFlightHtml();
+  finishDialogOpen = true;
+  modal.setAttribute("aria-labelledby", "finishFlightTitle");
+  modal.classList.add("open");
+  const focus = box.querySelector("[data-modal-focus]") || box.querySelector("button");
+  focus?.focus({preventScroll:true});
+}
+
+function confirmFinishFlight() {
+  const stats = finishFlightStats();
+  if (!stats.clearable) return;
+  const before = clone(S);
+  S.seats = {};
+  S.stock = {};
+  if (!saveState()) {
+    S = before;
+    renderAll();
+    toast("Не удалось сохранить завершение рейса. Данные не изменены.");
+    return;
+  }
+  resetFlightUiAfterFinish();
+  closeModal();
+  closeMobileSheet();
+  renderAll();
+  offerUndo("Рейс завершён: заказы и загрузка очищены", before);
+}
+
+function initEndFlight() {
+  const modal = document.getElementById("modalBack");
+  modal.addEventListener("click", event => {
+    if (event.target.closest("#btnFinishFlight")) { openFinishFlightDialog(event.target.closest("#btnFinishFlight")); return; }
+    if (event.target.closest("#btnFinishBackup")) { exportOrders(); return; }
+    if (event.target.closest("#btnFinishConfirm")) { confirmFinishFlight(); return; }
+  });
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(() => {
+      if (!modal.classList.contains("open") && finishDialogOpen) {
+        finishDialogOpen = false;
+        if (modal.getAttribute("aria-labelledby") === "finishFlightTitle") modal.removeAttribute("aria-labelledby");
+      }
+    }).observe(modal, {attributes:true, attributeFilter:["class"]});
+  }
+}
+
+/* RU/EN для карточки гостя и окна пары: меняются только названия ассортимента.
+   Сохранённые значения, печать, «Кухня», сверка и JSON остаются на русском. */
+const ASSORTMENT_EN = Object.freeze({
+  "Evervess Роял": "Evervess Royal (Black Royal or lemon-lime)",
+  "Абрау-Дюрсо 1870": "Abrau-Durso 1870 Brut",
+  "Анима Миллезимато": "Anima Millesimato Brut",
+  "Анима Мисчела (Кр)": "Anima Miscela (red)",
+  "Б/А": "Non-alcoholic",
+  "Байкал": "Baikal herbal soda",
+  "Баранина с вишней и полентой": "Lamb with cherries and polenta",
+  "Баранья корейка с тыквенной полентой": "Spiced lamb loin with pumpkin polenta and cherry sauce",
+  "Баранья лопатка с сельдереем": "Lamb shoulder with celery",
+  "Бедро в горчичном соусе": "Chicken thigh in mustard sauce",
+  "Бедро в меду с тыквой и киноа": "Honey-glazed chicken thigh with pumpkin and quinoa",
+  "Бедро с гречкой васаби": "Chicken thigh with wasabi buckwheat",
+  "Бефстроганов с картофельным пюре": "Beef stroganoff with mashed potatoes",
+  "Бефстроганов с пюре": "Beef Stroganoff with mashed potatoes",
+  "Биойогурт ЭкоНива 75г + Джем абрикосовый": "EkoNiva bio yogurt 75 g + apricot jam",
+  "Биойогурт ЭкоНива 75г + Джем клубничный": "EkoNiva bio yogurt 75 g + strawberry jam",
+  "Биттер Лемон": "Bitter lemon tonic",
+  "Блин с говядиной, Чеддером и соусом Бешамель": "Pancake with smoked beef, Cheddar and béchamel",
+  "Блин с овощами по строгановски": "Half a pancake with Stroganoff-style vegetables, tomato sauce base and red and yellow piquant mini peppers",
+  "Блинчик с гуляшом из курицы": "Pancake filled with chicken thigh goulash",
+  "Блинчик с муссом из лосося": "Pancake with salmon mousse",
+  "Блинчики с лососем и сливочным сыром": "Salmon and cream cheese crêpes",
+  "Блинчики с лососем и сыром": "Pancakes with salmon and cheese",
+  "Блинчики с яблоком": "Apple pancakes",
+  "Блины с гуляшом из курицы": "Pancakes filled with chicken thigh goulash",
+  "Бразатто из говяжьих щёчек с пюре": "Braised beef cheeks with mashed potatoes",
+  "Булочка Брецель 35г (100%), хлеб чёрный 20г (100%, с 06.12.2024)": "Pretzel roll, 35 g (100% loading); dark bread, 20 g (100% loading, from 6 December 2024)",
+  "Булочка Брецель, Булочка деревенская, Хлеб чёрный": "Pretzel roll, rustic roll, dark bread",
+  "Булочка Брецель, Хлеб чёрный": "Pretzel roll, dark bread",
+  "Булочка деревенская, Круассан, Хлеб чёрный": "Rustic roll, croissant, dark bread",
+  "Булочка французская, Круассан, Хлеб чёрный": "French roll, croissant, dark bread",
+  "Ванильное мороженое": "Vanilla ice cream",
+  "Венгерский гуляш с картофельным пюре": "Hungarian goulash with mashed potatoes",
+  "Вино": "Wine",
+  "Виски Ballantine's": "Ballantine’s whisky",
+  "Виски Black Ram": "Black Ram whisky",
+  "Виски-Закат": "Whisky Sunset",
+  "Вишнёвый клафути": "Cherry clafoutis",
+  "Вишнёвый клафути + Йогурт Epica": "Cherry clafoutis + Epica yogurt",
+  "Вишнёвый клафути / Яблочный пирог": "Cherry clafoutis / apple pie",
+  "Вместе": "Together",
+  "Вода Баранчинская": "Baranchinskaya mineral water",
+  "Вода Славда": "Slavda mineral water",
+  "Вода Шифа Су": "Shifa Su mineral water",
+  "Вода б/г": "Still water",
+  "Вода с лимоном": "Water with lemon",
+  "Вода с/г": "Sparkling water",
+  "Водка Онегин (50мл)": "Onegin vodka",
+  "Вырезка говяжья с Орзо": "Beef tenderloin with orzo",
+  "Высокий Берег Брют": "Vysokiy Bereg Extra Brut",
+  "Говядина в ворчестере с картофелем": "Beef in Worcestershire sauce with potatoes",
+  "Говядина с розмарином и полбой": "Rosemary beef with spelt and vegetables",
+  "Говяжий гуляш с пюре из сельдерея": "Beef goulash with celery purée and broccoli",
+  "Говяжьи щёчки в красном вине с тыквенным пюре": "Red wine-braised beef cheeks with pumpkin and almond purée",
+  "Говяжьи щёчки с полентой": "Slow-cooked beef cheeks with Parmesan polenta",
+  "Говяжья вырезка су-вид с киноа": "Sous-vide beef tenderloin with herbed quinoa",
+  "Гравлакс с огуречным тартаром": "Gravlax with cucumber tartare",
+  "Гравлакс с сыром с кетой и шпинатными оладьями": "Gravlax with chum salmon cream cheese and spinach pancakes",
+  "Грибной суп с савойской капустой": "Mushroom and Savoy cabbage soup with sour cream",
+  "Грудка в жёлтом карри": "Chicken breast in yellow curry",
+  "Грудка карри с гречкой": "Curry chicken breast with buckwheat",
+  "Грудка с брокколи и рисом": "Chicken breast with broccoli and rice",
+  "Гуляш венгерский с пюре": "Hungarian goulash with mashed potatoes",
+  "Гуляш из говядины": "Beef goulash",
+  "Гуляш из говядины с пюре": "Beef goulash with mashed potatoes",
+  "Для своих": "For Friends",
+  "Дорадо с хрустящими овощами": "Baked sea bream with crisp vegetables and lemon sesame sauce",
+  "Жареный лосось с молодым картофелем": "Fried salmon with baby potatoes and lemon sesame sauce",
+  "Запечённая дорадо с брокколи": "Baked sea bream with broccoli and creamy spinach sauce",
+  "Запечённый сибас с чёрным рисом": "Baked sea bass with black rice and vegetables",
+  "Игристое": "Sparkling wine",
+  "Индейка карри с Птитимом": "Turkey curry with ptitim pasta",
+  "Индейка карри с птитимом": "Turkey thigh in curry sauce with ptitim and creamy mushrooms",
+  "Индейка пикката с гречкой и белыми грибами": "Turkey piccata with buckwheat and porcini",
+  "Индейка по-сингапурски с ананасом": "Singapore-style turkey thigh with caramelised pineapple and jasmine rice",
+  "Йогурт": "Yogurt",
+  "Йогурт Epica 130г + Джем абрикосовый 30г": "Epica yogurt 130 g + apricot jam 30 g",
+  "Йогурт Epica 130г + Джем клубничный 30г": "Epica yogurt 130 g + strawberry jam 30 g",
+  "Каберне Перовских (Кр)": "Perovskikh Cabernet Sauvignon (red)",
+  "Какао": "Cocoa",
+  "Камамбер, Гауда и говядина": "Camembert, Gouda and beef",
+  "Камамбер, Чеддер и куриное филе": "Camembert, Cheddar and chicken fillet",
+  "Камамбер, Чеддер и курица": "Camembert, Cheddar and chicken",
+  "Каскад": "Cascade",
+  "Качота, Эдам, карпаччо из курицы и пастрами": "Fenugreek Caciotta, Edam, chicken carpaccio and beef pastrami with celery and cherry tomato",
+  "Качотта с пажитником и пастрами": "Caciotta with fenugreek and pastrami",
+  "Каша гурьевская": "Guryev porridge",
+  "Каша пшеничная на молоке с яблоком": "Wheat porridge with milk and diced caramelised apple",
+  "Каша пшеничная с яблоком": "Wheat porridge with apple",
+  "Каша пшенная с тыквой": "Millet porridge with pumpkin and roasted almond flakes",
+  "Каша пшённая с тыквой": "Millet porridge with pumpkin",
+  "Каша рисовая на молоке с персиком": "Rice porridge with milk and a slice of canned peach",
+  "Каша рисовая с персиком": "Rice porridge with peach",
+  "Кебаб из баранины": "Lamb kebab",
+  "Кебаб из баранины с хрустящими овощами": "Lamb kebabs with plum sauce and crisp vegetables",
+  "Коко": "Coco",
+  "Коктейли": "Cocktails",
+  "Кола": "Cola",
+  "Коньяк Roullet VS": "Roullet VS Cognac",
+  "Коньяк Арарат 7л": "Ararat Ani 7-year-old Armenian brandy",
+  "Копчёная куриная грудка с баклажаном": "Smoked chicken breast with grilled aubergine",
+  "Копчёное куриное филе, Камамбер и Чеддер": "Smoked chicken, Camembert and Cheddar with frisée, pea shoots, almonds, dried apricot and carrot",
+  "Копчёный лосось с муссом и сальсой из оливок": "Smoked salmon with salmon cream cheese mousse, olive salsa, dill, leaves and lime",
+  "Кофе": "Coffee",
+  "Кофе американо": "Americano",
+  "Кофе без кофеина": "Decaf coffee",
+  "Кофе с молоком": "Coffee with milk",
+  "Кофе со сливками": "Coffee with cream",
+  "Креман Bestheim": "Bestheim Crémant d’Alsace Brut",
+  "Крепкое": "Spirits",
+  "Кровавая Мэри": "Bloody Mary",
+  "Круассан, Булочка деревенская, Хлеб чёрный": "Croissant, rustic roll, dark bread",
+  "Куриная грудка в жёлтом карри с гречкой и рататуем": "Chicken breast in yellow curry with buckwheat and vegetable ratatouille",
+  "Куриная грудка и ростбиф с сыром васаби": "Mushroom-stuffed chicken and roast beef with wasabi cream cheese",
+  "Куриная грудка с картофельным гратеном": "Herb-baked chicken breast with potato gratin",
+  "Куриная грудка, фаршированная грибами": "Mushroom-stuffed chicken breast",
+  "Куриное бедро в горчичном соусе с хреном": "Chicken thigh in mustard and horseradish sauce",
+  "Куриное бедро в соевом маринаде с лапшой": "Soy-marinated chicken thigh with fried egg noodles",
+  "Куриное карпаччо, брезаола и пастрами": "Chicken carpaccio, bresaola and pastrami with red cabbage salad",
+  "Куриное филе в жёлтом карри с мясным муссом": "Yellow curry chicken with meat and olive mousse",
+  "Куриное филе су-вид с птитимом": "Sous-vide chicken fillet with ptitim pasta",
+  "Курица Буна с диким рисом": "Bhuna chicken with wild rice",
+  "Курица Терияки с пастой Орзо": "Teriyaki chicken with orzo",
+  "Курица буна с рисом и медовой тыквой": "Chicken bhuna with white and wild rice and honey-glazed pumpkin",
+  "Курица су-вид и пастрами с сыром с хреном": "Sous-vide chicken and beef pastrami with horseradish cream cheese",
+  "Курица терияки с орзо": "Teriyaki chicken thigh with orzo",
+  "Кюве Александр": "Cuvée Alexandre Blanc de Blancs",
+  "Ларец с грецким орехом, Эдам и копчёная куриная грудка": "Walnut Larets and Edam with smoked chicken, Lollo Rosso, cucumber and pink peppercorns",
+  "Лимон": "Lemon",
+  "Лосось и гравлакс с муссом и спаржей": "Salmon and gravlax with salmon mousse and asparagus",
+  "Лосось и гравлакс с овощами и тобико": "Salmon and vegetable salad with gravlax and tobiko",
+  "Лосось и гравлакс со сливочным сыром": "Lightly salted salmon and gravlax with sun-dried tomato cream cheese",
+  "Лосось и копчёная рыба со шпинатными оладьями": "Lightly salted salmon and cold-smoked fish with spinach pancakes",
+  "Лосось с креветочным муссом и тобико": "Lightly salted salmon with prawn mousse and tobiko",
+  "Лосось с песто, икрой Тобико и пюре из цветной капусты": "Poached salmon with creamy pesto and tobiko sauce, cauliflower-potato puree and asparagus",
+  "Лосось с сыром васаби и сальсой": "Lightly salted salmon with wasabi cream cheese and olive salsa",
+  "Лосось с травами и фреголой": "Herb-marinated baked salmon with vegetable fregola",
+  "Маковый рулет с малиновым вареньем": "Poppy seed roll with raspberry jam",
+  "Масло сливочное взбитое 8г": "Whipped butter, 8 g",
+  "Масло сливочное цветком 8г": "Butter flower, 8 g",
+  "Медовик": "Honey cake",
+  "Меренговый рулет с малиной": "Raspberry meringue roulade",
+  "Микоян Кап": "Mikoyan Cup",
+  "Мини-эклеры": "Mini éclairs",
+  "Молоко": "Milk",
+  "Мороженое ванильное 60г с миндалём": "Vanilla ice cream 60 g with almonds",
+  "Мороженое ванильное 60г с миндалём + Йогурт Epica": "Vanilla ice cream 60 g with almonds + Epica yogurt",
+  "Мороженое ванильное 60г, обжаренные хлопья миндаля 10г": "Vanilla ice cream, 60 g, with toasted almond flakes, 10 g",
+  "Морс клюква": "Cranberry drink",
+  "Мультифрукт": "Mixed fruit juice",
+  "Мясная ГМС: Грудка с грибами": "Meat starter: chicken breast with mushrooms",
+  "Мясная ГМС: Пастрами и су-вид": "Meat starter: beef pastrami and sous-vide chicken",
+  "Мясная: Брезаола + Салат": "Meat starter: bresaola and salad",
+  "Мясная: Брезаола и грудка": "Meat starter: bresaola and chicken breast",
+  "Мясная: Индейка + Салат": "Meat starter: turkey and salad",
+  "Мясная: Пастрами и мусс": "Meat starter: pastrami and mousse",
+  "Мясная: Ростбиф и сыр васаби": "Meat starter: roast beef and wasabi cheese",
+  "Мясная: Рулет с грибами": "Meat starter: chicken breast stuffed with mushrooms",
+  "Наполеон": "Napoleon cake",
+  "Оладьи с вишней": "Pancakes with cherries",
+  "Омлет с грибами": "Mushroom omelette",
+  "Омлет с сыром Бешамель": "Cheese omelette with béchamel",
+  "Омлет с сыром и соусом Бешамель": "Folded cheese omelette with Parmesan béchamel",
+  "Омлет с сыром, черри и шампиньонами": "Cheese omelette with fresh cherry tomato, grated Rossiysky cheese and mushrooms fried with parsley",
+  "Омлет со шпинатом и сыром": "Spinach and cheese omelette with fried red pepper, blanched broccoli and grated Edam",
+  "Ореховый пирог": "Nut pie",
+  "Отказ от десерта": "Decline dessert",
+  "Палтус Конфи с диким рисом": "Halibut confit with wild rice",
+  "Палтус и креветки с табуле": "Smoked halibut and prawns with quinoa tabbouleh",
+  "Палтус конфи с диким рисом": "Halibut confit with Monaco wild rice",
+  "Палтус, креветка и мусс с кетой": "Smoked halibut, prawn and cream cheese mousse with chum salmon",
+  "Палтус, лосось и салат с тунцом": "Smoked halibut, lightly salted salmon and Greek-style tuna salad",
+  "Панна котта кофейная 70г, шоколадная стружка 2г": "Coffee panna cotta, 70 g, with chocolate shavings, 2 g",
+  "Панна-котта": "Panna cotta",
+  "Панна-котта карамельная 75г + Йогурт Epica": "Caramel panna cotta 75 g + Epica yogurt",
+  "Пармезан, говяжья пастрами и карпачо из курицы": "Parmesan, beef pastrami and chicken carpaccio with frisée and semi-dried cherry tomatoes in oil",
+  "Пармезан, сливочный сыр с зеленью и копчёная говядина": "Parmesan and herb cream cheese with smoked beef, frisée and fresh red pepper",
+  "Пастрами и курица су-вид": "Beef pastrami and sous-vide chicken with orange",
+  "Пастрами из индейки и брезаола": "Turkey pastrami and beef bresaola",
+  "Пастрами из индейки и мясной мусс с оливками": "Turkey pastrami with olive meat mousse, paprika, pitted olives, frisee and celery",
+  "Пастрами из индейки, Ларец с грецким орехом и куриная грудка": "Turkey pastrami, walnut Larets and fried chicken with frisée, orange and oven-dried olive powder",
+  "Пастрами, ростбиф и мясной мусс": "Beef pastrami, roast beef and meat mousse",
+  "Пиво Балтика 7": "Baltika 7 lager",
+  "Пино Гриджио (Бел)": "Anima Pinot Grigio (white)",
+  "Пино Неро (Кр)": "Anima Pinot Nero–Sangiovese (red)",
+  "Пирожное «Вишнёвый клафути» 65г": "Cherry clafoutis cake 65 g",
+  "Пирожное «Медовик»": "Honey cake",
+  "Пирожное «Медовик» (от Новикова) 70г": "Novikov honey cake 70 g",
+  "Пирожное «Медовик» / Вишнёвый клафути + Йогурт Epica": "Honey cake / cherry clafoutis + Epica yogurt",
+  "Пирожное «Медовик» 70г + Йогурт Epica": "Honey cake 70 g + Epica yogurt",
+  "Пирожное «Наполеон» 70г": "Napoleon cake 70 g",
+  "Пирожное «Шоколадный Драмбуи» 72г": "Chocolate Drambuie cake 72 g",
+  "Пирожное «Шоколадный Драмбуи» 72г + Йогурт Epica": "Chocolate Drambuie cake 72 g + Epica yogurt",
+  "Прага": "Prague cake",
+  "Раздельно": "Separately",
+  "Ресто Грюнер (Бел)": "Resto Grüner Veltliner (white)",
+  "Ростбиф и брезаола": "Roast beef and bresaola with cheese, nuts and celery",
+  "Ростбиф с мясным муссом": "Roast beef with meat and olive mousse",
+  "Ростбиф со сливочным сыром и индейкой": "Roast beef with turkey cream cheese",
+  "Ростбиф, копчёная курица и пастрами": "Roast beef, smoked chicken and pastrami with meat and olive mousse",
+  "Ростбиф, курица и Бри": "Roast beef, chicken and Brie",
+  "Рулет из перепёлки": "Quail roulade",
+  "Рулет из перепёлки с черносливом и тыквой": "Quail roulade with prunes and pumpkin and horseradish potato bake",
+  "Рулет меренговый с малиной 70г": "Raspberry meringue roulade, 70 g",
+  "Рыбная ГМС: Лосось и креветки": "Fish starter: salmon and shrimp",
+  "Рыбная ГМС: Лосось и муксун": "Fish starter: salmon and muksun whitefish",
+  "Рыбная: Гравлакс + Салат": "Fish starter: gravlax and salad",
+  "Рыбная: Гравлакс и оладьи": "Fish starter: gravlax and pancakes",
+  "Рыбная: Гравлакс и тартар": "Fish starter: gravlax and tartare",
+  "Рыбная: Лосось + Салат": "Fish starter: salmon and salad",
+  "Рыбная: Лосось и мусс креветок": "Fish starter: salmon and shrimp mousse",
+  "Рыбная: Лосось х/к и мусс": "Fish starter: cold-smoked salmon and mousse",
+  "Рыбный суп с овощами": "Fish and vegetable soup with salmon, cod and halibut",
+  "Салат из печёной свёклы с козьим сыром": "Roasted beetroot salad with goat cheese and honey Dijon dressing",
+  "Салат из печёной тыквы с горгонзолой": "Roasted pumpkin and Gorgonzola salad with honey Dijon dressing",
+  "Салат из свежих овощей и зелени с имбирной заправкой": "Fresh vegetable and leaf salad with ginger dressing",
+  "Салат с грушей и адыгейским сыром": "Pear and Adyghe cheese salad",
+  "Салат свежий с имбирным соусом": "Fresh salad with ginger dressing",
+  "Сахар": "Sugar",
+  "Слабосолёный лосось с салатом из копчёного палтуса": "Lightly salted salmon with smoked halibut salad",
+  "Совиньон Захарьин (Бел)": "Zakharyin Sauvignon Blanc (white)",
+  "Сок Rich": "Rich juice (orange, apple or tomato)",
+  "Сок Апельсин": "Orange juice",
+  "Сок Томат": "Tomato juice",
+  "Сок Яблоко": "Apple juice",
+  "Судак в томатном соусе": "Pike-perch in tomato sauce",
+  "Суп куриный 130г с вермишелью (термос)": "Chicken noodle soup, 130 g",
+  "Суп-крем из тыквы 150г с семечками (термос)": "Pumpkin cream soup with seeds, 150 g",
+  "Суп-крем из тыквы с семенами": "Cream of pumpkin soup with pumpkin seeds",
+  "Сыр Ларец, Бри и индейка": "Larets cheese, Brie and turkey",
+  "Сырники с вишневым соусом": "Cottage cheese pancakes with cherry sauce",
+  "Сырники с вишней": "Cottage cheese pancakes with cherries",
+  "Сырно-мясная нарезка": "Cheese and cold cuts",
+  "Тартар из лосося и авокадо": "Salmon and avocado tartare",
+  "Тартар из лосося и огурца с васаби": "Lightly salted salmon and cucumber tartare with wasabi, frisee, orange, lime, pea shoot and small sweet-hot peppers; the source repeats a separate wasabi line, whose quantity is not added by assumption",
+  "Тархун": "Tarragon soda",
+  "Треска в мандариновом соусе": "Cod in mandarin sauce",
+  "Треска с белым и диким рисом": "Poached cod with white and wild rice and ginger sauce",
+  "Треска с жёлтым рисом": "Cod with yellow rice",
+  "Треска с жёлтым рисом и соусом с лаймом": "Poached cod with yellow rice and Asian lime sauce",
+  "Треска с красным рисом": "Poached cod with red rice and creamy mushrooms",
+  "Треска с мандариновым соусом": "Poached cod with mandarin sauce and roasted vegetables",
+  "Треска с мёдом и лаймом": "Honey and lime baked cod with hoisin sauce",
+  "Треска с рисом и брокколи": "Cod with basmati rice and broccoli",
+  "Тушёная баранина с пюре из сельдерея": "Braised lamb shoulder with celeriac purée",
+  "Тушёная говядина с пюре и тыквой": "Braised top blade beef with mashed potatoes and pumpkin",
+  "Тушёная говядина с фреголой": "Braised top blade beef with vegetable fregola",
+  "Тушёное куриное бедро с гречкой васаби": "Braised chicken thigh with vegetables and wasabi buckwheat",
+  "Утиная грудка и индейка": "Duck breast and turkey",
+  "Фаршированная куриная грудка су-вид с рисом": "Stuffed sous-vide chicken breast with jasmine rice",
+  "Филе Дорадо с брокколи": "Sea bream fillet with broccoli",
+  "Филе карри и мясной мусс": "Curry chicken fillet and meat mousse",
+  "Филе лосося с песто": "Salmon fillet with pesto",
+  "Фритата с помидорами черри и шпинатом": "Cherry tomato and spinach frittata with blanched broccoli and vegetarian ratatouille",
+  "Фритата с помидорами черри и шпинатом и овощная икра": "Cherry tomato and spinach frittata with vegetable spread",
+  "Фриттата с цуккини": "Zucchini frittata",
+  "Фриттата со шпинатом": "Spinach frittata",
+  "Цыплёнок с запечёнными овощами": "Boneless chicken with roasted vegetables and Buéton sauce",
+  "Чай зелёный": "Green tea",
+  "Чай зелёный Green Melissa": "Green tea Green Melissa",
+  "Чай с лимоном": "Tea with lemon",
+  "Чай травяной Rich Camomile": "Herbal tea Rich Camomile",
+  "Чай чёрный": "Black tea",
+  "Чай чёрный с чабрецом Spring Melody": "Black tea with thyme Spring Melody",
+  "Чеддер, Ларец, Бюш и пастрами из индейки": "Cheddar, walnut Larets and paprika Bûche with turkey pastrami, frisée, spinach, grapes and red pepper",
+  "Чеддер, Фета, Пармезан и пастрами из индейки": "Cheddar, feta and Parmesan with turkey pastrami, frisée, Lollo Rosso, olives and cherry tomatoes",
+  "Шоколадный Драмбуи": "Chocolate Drambuie cake",
+  "Эдам, Бюш с паприкой и копчёная куриная грудка": "Edam and paprika Bûche with smoked chicken, Lollo Rosso, cucumber and pink pepper",
+  "Эмменталь и Моцарелла с карпаччо из курицы и пастрами из индейки": "Emmental and mozzarella with chicken carpaccio, turkey pastrami, frisée, celery and prunes",
+  "Эмменталь и Чеддер с копчёной куриной грудкой и говяжьим филе": "Emmental and Cheddar with smoked chicken breast, beef fillet, Lollo Rosso and celery",
+  "Эмменталь и козий Шеврон с пастрами из индейки и брезаолой": "Emmental and Chevron goat cheese with turkey pastrami, beef bresaola, romaine, pea shoot, peppers and celery",
+  "Яблочный пирог": "Apple pie",
+  "Яблочный пирог с ванильным соусом": "Apple pie with vanilla sauce",
+  "Яблочный пирог с ванильным соусом / Ореховый пирог": "Apple pie with vanilla sauce / nut pie",
+  "Яблочный штрудель": "Apple Strudel cocktail",
+  "Яичница болтунья с пастрами из индейки": "Scrambled eggs with turkey pastrami, grated Rossiysky cheese and tomato sauce base"
+});
+let assortmentLang = "ru";
+let assortmentRenderedKey = null;
+
+// Английское название для отображения: сначала текущие рационы (starters, mains,
+// supplements, spec.english), затем встроенный словарь для старых и архивных меню,
+// напитков, чая/кофе, добавок, категорий и специальных значений.
+function assortmentEnglish(value) {
+  if (typeof value !== "string" || !value) return "";
+  const doc = typeof documentEnglishName === "function" ? documentEnglishName(value) : value;
+  if (doc !== value) return doc;
+  if (Object.hasOwn(ASSORTMENT_EN, value)) return ASSORTMENT_EN[value];
+  const clean = displayName(value);
+  if (Object.hasOwn(ASSORTMENT_EN, clean)) return ASSORTMENT_EN[clean];
+  return "";
+}
+
+function assortmentLabel(value, lang = assortmentLang) {
+  if (lang !== "en") return displayName(value);
+  return assortmentEnglish(value) || displayName(value);
+}
+
+function assortmentDrinkText(record, field) {
+  return drinkChoices(record, field).map(value => assortmentLabel(value)).join(" · ");
+}
+
+const ASSORTMENT_PAIRING_EN = Object.freeze({
+  "Совиньон Захарьин (Бел)": "Zakharyin Sauvignon Blanc (150 ml)",
+  "Каберне Перовских (Кр)": "Perovskikh Cabernet Sauvignon (150 ml)",
+  "Ресто Грюнер (Бел)": "Resto Grüner Veltliner / Pinot Grigio (150 ml)",
+  "Высокий Берег Брют": "Vysokiy Bereg Extra Brut / J7 juice"
+});
+
+function assortmentPairingLabel(pairing) {
+  if (!pairing) return "";
+  if (assortmentLang !== "en") return displayName(pairing.label);
+  return "Пара: " + (ASSORTMENT_PAIRING_EN[pairing.drink] || assortmentEnglish(pairing.drink) || displayName(pairing.label));
+}
+
+// Сверка в окне пары: подписи остаются русскими, названия блюд и напитков — на языке окна.
+function assortmentCoursePrint(course, spec) {
+  if (assortmentLang !== "en") return coursePrint(course, spec);
+  if (hasSoupService(spec)) {
+    const ordered = [["Салат", course.salad && assortmentLabel(course.salad)], ["Закуска", course.z && assortmentLabel(course.z)], ["Суп", course.soup && assortmentLabel(course.soup)], ["Горячее блюдо", course.m && assortmentLabel(course.m)],
+      ["Напитки к закуске", assortmentDrinkText(course, "zd")], ["Напитки к горячему", assortmentDrinkText(course, "md")],
+      ["Горячий напиток", assortmentDrinkText(course, "t")], ["Добавки", (course.tAddons || []).map(value => assortmentLabel(value)).join(" · ")], ["Десерт", course.dessert && assortmentLabel(course.dessert)]];
+    return `<strong>${esc(statusLabel(course.status))}</strong>` + ordered.filter(([, value]) => value).map(([label, value]) => `<br>${esc(label)}: ${esc(value)}`).join("");
+  }
+  const extra = typeof serviceExtraRows === "function" ? serviceExtraRows(course) : [];
+  const extraText = extra.map(([title, value]) => `<br>${esc(title)}: ${esc(value ? assortmentLabel(value) : "—")}`).join("");
+  const addons = (course.tAddons || []).map(value => assortmentLabel(value)).join(" · ");
+  return `<strong>${esc(statusLabel(course.status))}</strong><br>Закуска: ${esc(course.z ? assortmentLabel(course.z) : "—")}<br>Напитки: ${esc(assortmentDrinkText(course, "zd") || "—")}<br>Горячее: ${esc(course.m ? assortmentLabel(course.m) : "—")}<br>Напитки: ${esc(assortmentDrinkText(course, "md") || "—")}<br>Чай / кофе: ${esc(assortmentDrinkText(course, "t") || "—")}${addons ? `<br>Добавки: ${esc(addons)}` : ""}${extraText}`;
+}
+
+function assortmentLangRow(scope) {
+  const attr = scope === "pair" ? "data-pair-lang" : "data-assortment-lang";
+  return `<div class="assortment-lang-row${scope === "pair" ? " in-pair" : ""}" role="group" aria-label="Язык названий блюд и напитков"><span class="assortment-lang-hint">Названия блюд и напитков</span><div class="assortment-lang-seg">${[["ru", "RU"], ["en", "EN"]].map(([code, label]) => `<button type="button" ${attr}="${code}" aria-pressed="${assortmentLang === code}">${label}</button>`).join("")}</div></div>`;
+}
+
+function syncAssortmentLangControls() {
+  document.querySelectorAll("#assortmentLangRow [data-assortment-lang]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.assortmentLang === assortmentLang));
+  });
+  document.querySelectorAll("#pairWorkspace [data-pair-lang]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.pairLang === assortmentLang));
+  });
+}
+
+// Язык живёт только в памяти: при переходе к другому креслу (или смене рейса и
+// рациона, когда меняется кресло) карточка снова показывает русские названия.
+function syncAssortmentLanguage() {
+  const key = [flightKey(S), activeSeatId, S.spec1Code, S.spec2Code, S.cycle].join("|");
+  if (assortmentRenderedKey !== key) { assortmentRenderedKey = key; assortmentLang = "ru"; }
+  const host = document.getElementById("assortmentLangRow");
+  if (host && !host.firstElementChild) host.innerHTML = assortmentLangRow("solo");
+  syncAssortmentLangControls();
+}
+
+// deferRender нужен окну пары: оно само перерисует оба черновика один раз.
+function setAssortmentLang(lang, deferRender = false) {
+  const next = lang === "en" ? "en" : "ru";
+  if (assortmentLang === next) return false;
+  assortmentLang = next;
+  if (!deferRender) {
+    if (typeof pairOrder !== "undefined" && pairOrder && document.getElementById("pairWorkspace")) renderPairOrder();
+    else renderStepSheet();
+  }
+  syncAssortmentLangControls();
+  return true;
+}
+
+function resetAssortmentLang() {
+  assortmentLang = "ru";
+  syncAssortmentLangControls();
+}
+
+function initAssortmentLanguage() {
+  document.getElementById("orderSheet").addEventListener("click", event => {
+    const button = event.target.closest("[data-assortment-lang]");
+    if (!button) return;
+    event.stopImmediatePropagation();
+    setAssortmentLang(button.dataset.assortmentLang);
+    document.querySelector(`#assortmentLangRow [data-assortment-lang="${assortmentLang}"]`)?.focus({preventScroll:true});
+  });
+}
+
 /* Base-qualified menus and dated document schedules. No remote calls or automatic migration. */
 let pendingSchedule = null;
 function installDocumentCatalogs() {
@@ -1666,7 +2207,7 @@ function normalizeState(raw,legacy=false) {
 function documentEnglishName(value) {
   const menus=typeof S==='undefined' ? [] : [SPECS[S.spec1Code],SPECS[S.spec2Code]].filter(Boolean);
   for (const spec of menus) {
-    const dish=[...(spec.starters || []),...(spec.mains || [])].find(d=>d.short===value);
+    const dish=[...(spec.starters || []),...(spec.mains || []),...(spec.supplements || [])].find(d=>d.short===value);
     if (dish?.en) return dish.en;
     if (Object.hasOwn(spec.english || {},value)) return spec.english[value];
   }
@@ -1877,6 +2418,7 @@ function clearEntryDialog() {
   document.getElementById("modalBack").removeAttribute("aria-labelledby");
   box.replaceChildren();
   pendingReadback = null;
+  if (pairOrder) resetAssortmentLang();
   pairOrder = null;
   entryDialogOpener = null;
 }
@@ -2453,6 +2995,8 @@ function handlePairCabinClick(event) {
 function openPairOrder(opener, ids) {
   if (document.getElementById('modalBack').classList.contains('open') || ids.length !== 2 || new Set(ids).size !== 2 || !ids.every(id => getAllSeatIds().includes(id))) return;
   pairOrder = {ids:[...ids], snapshot:JSON.stringify(S), draft:Object.fromEntries(ids.map(id => [id, clone(S.seats[id] || blankSeat())])), focusId:ids[0], step:'guest', review:false, checked:new Set(), dirty:false, views:{}, message:''};
+  resetAssortmentLang();
+  renderStepSheet();
   openEntryDialog('pair',opener,'Двойной заказ','<div id="pairWorkspace"></div>');
   renderPairOrder();
 }
@@ -2468,18 +3012,18 @@ function withPairSeat(id, action) {
 }
 function pairGuestFields(seat) {
   const field = (key,label,max) => `<label class="field-group"><span class="field-label">${label}</span>${key === 'cvu' ? `<textarea class="ta" data-pair-field="${key}" maxlength="${max}">${esc(seat[key])}</textarea>` : `<input class="in" data-pair-field="${key}" maxlength="${max}" value="${esc(seat[key])}" autocomplete="off">`}</label>`;
-  return field('name','Имя',120) + field('allergy','Аллергии и ограничения (со слов гостя)',500) + renderTablet(seat) + renderWishes(seat,true) + `<div class="field-group"><p class="field-label">Режим отдыха</p><div class="chips">${['Будить','Не будить'].map(value => `<button type="button" class="chip${seat.wake === value ? ' on' : ''}" data-path="wake" data-val="${value}">${value}</button>`).join('')}</div></div><details data-order-extra="aperitif" class="order-extra"><summary>Аперитивы · ${esc(drinkText(seat,'ap') || 'Выбрать')}</summary>${renderDrinkSelector('ap',drinkChoices(seat,'ap'))}</details>`;
+  return field('name','Имя',120) + field('allergy','Аллергии и ограничения (со слов гостя)',500) + renderTablet(seat) + renderWishes(seat,true) + `<div class="field-group"><p class="field-label">Режим отдыха</p><div class="chips">${['Будить','Не будить'].map(value => `<button type="button" class="chip${seat.wake === value ? ' on' : ''}" data-path="wake" data-val="${value}">${value}</button>`).join('')}</div></div><details data-order-extra="aperitif" class="order-extra"><summary>Аперитивы · ${esc(assortmentDrinkText(seat,'ap') || 'Выбрать')}</summary>${renderDrinkSelector('ap',drinkChoices(seat,'ap'))}</details>`;
 }
 function pairReadback(seat, id) {
   const hasOrder = drinkChoices(seat,'ap').length || hasCourseOrder(seat.s1) || (S.spec2Code && hasCourseOrder(seat.s2));
-  return `<p>${hasOrder ? 'Проверьте выбор с гостем.' : 'Блюда и напитки не выбраны.'}</p><p><strong>Аперитивы:</strong> ${esc(drinkText(seat,'ap') || '—')}${seat.wake ? ` · ${esc(seat.wake)}` : ''}</p>${[1,2].filter(n => n === 1 || S.spec2Code).map(n => `<p><strong>Питание ${n}</strong><br>${coursePrint(seat['s'+n],SPECS[S['spec'+n+'Code']])}</p>`).join('')}${seatSafetyNotice(seat)}${seat.tablet !== undefined ? `<p>ЦВУ: ${tabletLabel(seat)}</p>` : ''}<button type="button" class="chip${pairOrder.checked.has(id) ? ' on' : ''}" data-pair-check="${esc(id)}" aria-pressed="${pairOrder.checked.has(id)}">${pairOrder.checked.has(id) ? '✓ Сверено' : 'Отметить сверку'} · ${esc(id)}</button> <button type="button" class="btn" data-pair-edit="${esc(id)}">К заказу ${esc(id)}</button>`;
+  return `<p>${hasOrder ? 'Проверьте выбор с гостем.' : 'Блюда и напитки не выбраны.'}</p><p><strong>Аперитивы:</strong> ${esc(assortmentDrinkText(seat,'ap') || '—')}${seat.wake ? ` · ${esc(seat.wake)}` : ''}</p>${[1,2].filter(n => n === 1 || S.spec2Code).map(n => `<p><strong>Питание ${n}</strong><br>${assortmentCoursePrint(seat['s'+n],SPECS[S['spec'+n+'Code']])}</p>`).join('')}${seatSafetyNotice(seat)}${seat.tablet !== undefined ? `<p>ЦВУ: ${tabletLabel(seat)}</p>` : ''}<button type="button" class="chip${pairOrder.checked.has(id) ? ' on' : ''}" data-pair-check="${esc(id)}" aria-pressed="${pairOrder.checked.has(id)}">${pairOrder.checked.has(id) ? '✓ Сверено' : 'Отметить сверку'} · ${esc(id)}</button> <button type="button" class="btn" data-pair-edit="${esc(id)}">К заказу ${esc(id)}</button>`;
 }
 function renderPairOrder() {
   const p = pairOrder, root = document.getElementById('pairWorkspace');
   if (!root) return;
   const open = new Map([...root.querySelectorAll('[data-pair-pane]')].map(pane => [pane.dataset.pairPane,[...pane.querySelectorAll('details[open][data-order-extra]')].map(el => el.dataset.orderExtra)]));
   const steps = [['guest','Гость и аперитивы'],['s1','Питание 1'],...(S.spec2Code ? [['s2','Питание 2']] : [])];
-  root.innerHTML = `<p class="subtle">${p.review ? 'Сверьте оба заказа отдельно. Данные сохранятся на этом устройстве.' : 'Два отдельных черновика. Изменения сохранятся после общей сверки.'}</p>${p.review ? '' : `<div class="chips pair-steps" role="group" aria-label="Этап обслуживания">${steps.map(([key,label]) => `<button type="button" class="chip${p.step === key ? ' on' : ''}" data-pair-step="${key}" aria-pressed="${p.step === key}">${label}</button>`).join('')}</div><div class="chips pair-switch" role="group" aria-label="Карточка гостя">${p.ids.map(id => `<button type="button" class="chip${p.focusId === id ? ' on' : ''}" data-pair-focus="${esc(id)}" aria-pressed="${p.focusId === id}">Кресло ${esc(id)}</button>`).join('')}</div>`}<div class="pair-grid${p.review ? ' pair-review' : ''}">${p.ids.map(id => {
+  root.innerHTML = `${assortmentLangRow('pair')}<p class="subtle">${p.review ? 'Сверьте оба заказа отдельно. Данные сохранятся на этом устройстве.' : 'Два отдельных черновика. Изменения сохранятся после общей сверки.'}</p>${p.review ? '' : `<div class="chips pair-steps" role="group" aria-label="Этап обслуживания">${steps.map(([key,label]) => `<button type="button" class="chip${p.step === key ? ' on' : ''}" data-pair-step="${key}" aria-pressed="${p.step === key}">${label}</button>`).join('')}</div><div class="chips pair-switch" role="group" aria-label="Карточка гостя">${p.ids.map(id => `<button type="button" class="chip${p.focusId === id ? ' on' : ''}" data-pair-focus="${esc(id)}" aria-pressed="${p.focusId === id}">Кресло ${esc(id)}</button>`).join('')}</div>`}<div class="pair-grid${p.review ? ' pair-review' : ''}">${p.ids.map(id => {
     const seat = p.draft[id];
     return `<section class="pair-pane${p.focusId === id ? ' pair-current' : ''}" data-pair-pane="${esc(id)}" aria-label="Кресло ${esc(id)}"><h3>Кресло ${esc(id)}${seat.name ? ` · ${esc(seat.name)}` : ''}</h3><div data-pair-progress>${renderSeatProgress(seat)}</div>${p.review ? pairReadback(seat,id) : withPairSeat(id, () => p.step === 'guest' ? pairGuestFields(seat) : renderCourseStep(Number(p.step[1])))}</section>`;
   }).join('')}</div><p class="safety-note" role="status" ${p.message ? '' : 'hidden'}>${esc(p.message)}</p><div class="entry-dialog-actions"><button type="button" class="btn" ${p.review ? 'data-pair-back' : 'data-close-modal'}>${p.review ? 'К редактированию' : 'Отмена'}</button><button type="button" class="btn primary" ${p.review ? 'data-pair-save' : 'data-pair-review'} ${p.review && p.checked.size !== p.ids.length ? 'disabled' : ''}>${p.review ? `Сохранить ${esc(p.ids.join(' и '))}` : 'Сверить оба заказа'}</button></div>`;
@@ -2517,6 +3061,7 @@ function initTogetherOrder() {
     if (!p || !button || button.disabled) return;
     const data = button.dataset, id = button.closest('[data-pair-pane]')?.dataset.pairPane;
     if ('pairSave' in data) { savePairOrder(); return; }
+    if (data.pairLang) { setAssortmentLang(data.pairLang, true); p.message = ''; renderPairOrder(); pairBox().querySelector(`[data-pair-lang="${assortmentLang}"]`)?.focus({preventScroll:true}); return; }
     if (data.pairCheck && p.review) { if (p.checked.has(id)) p.checked.delete(id); else p.checked.add(id); }
     else if ('pairReview' in data || 'pairBack' in data || data.pairEdit) { p.review = 'pairReview' in data; if (data.pairEdit) p.focusId = data.pairEdit; }
     else if (data.pairFocus) p.focusId = data.pairFocus;
@@ -2592,7 +3137,7 @@ function finishOrderEntryView(view) {
   summary.replaceChildren();
   const context = document.createElement("div");
   context.className = "pos-order-summary";
-  const selected = course && [course.z && displayName(course.z), course.m && displayName(course.m)].filter(Boolean).join(" · ");
+  const selected = course && [course.z && assortmentLabel(course.z), course.m && assortmentLabel(course.m)].filter(Boolean).join(" · ");
   context.innerHTML = `<div class="pos-summary-main"><span class="pos-summary-guest"></span><span class="pos-summary-flags" hidden></span></div>${selected ? `<div class="pos-summary-selection" aria-label="Выбранные блюда">${esc(selected)}</div>` : ""}`;
   summary.append(context);
   refreshGuestSummary(seat);
@@ -2891,15 +3436,15 @@ function settingsHelpHtml() {
       <p>Все инструкции встроены в приложение и доступны без интернета после подготовки офлайн-копии. Сверяйте меню, состав и обслуживание с актуальными документами авиакомпании.</p>
       <details class="settings-guide"><summary>1. Перед рейсом</summary><ol><li>В шапке нажмите «Выбрать рацион», затем выберите базу питания, ручной цикл и точный код рациона. Аэропорт вылета и база загрузки могут отличаться — проверьте фактическую загрузку.</li><li>В «Рейс и данные» при необходимости проверьте дату и сохранённые рейсы. Один номер и одна дата открывают тот же рейс; другая дата создаёт отдельный.</li><li>Откройте «Комплектация» только для схемы салона, числа рационов и фактической загрузки. Смена меню после подтверждения сбрасывает заказы питания.</li><li>Сверьте фактическую загрузку по блюдам с ведомостью. Рассчитанные количества не означают, что загрузка проверена.</li><li>Проверьте сводку рейса, сохранение, готовность без сети и запуск в авиарежиме. Сделайте JSON-копию.</li></ol></details>
       <details class="settings-guide"><summary>2. Схема салона и поиск</summary><p>Нажмите кресло, чтобы открыть карточку. Поиск и фильтры помогают найти гостя, заказ, ограничения или статус; остальные кресла остаются на своих местах. «Обзор» показывает статусы, «Крупно» — имена и блюда. В широкой схеме прокручивается только область кресел. «Остатки горячего» раскрываются нажатием; предупреждение о дефиците видно и в свёрнутом виде.</p></details>
-      <details class="settings-guide"><summary>3. Карточка гостя и ограничения</summary><p>Во вкладке «Гость» заполните имя, запишите аллергии, пожелания и режим отдыха. Выберите аперитивы. Эти данные хранятся только в текущем браузере.</p><p class="settings-note">Поле аллергий — запись со слов гостя, не автоматическая проверка безопасности блюда. Состав сверяется с актуальной ТТК и маркировкой. «Не будить» исключает неподанное питание из списка «Сейчас» на кухне, но не означает, что питание уже подано.</p></details>
-      <details class="settings-guide"><summary>4. Питание, напитки и статусы</summary><p>Во вкладках «Питание 1 / 2» выберите закуску и горячее. Второе питание показывается, только если предусмотрено рейсом. Списки напитков и чая/кофе раскрываются отдельно. Нажатие добавляет напиток, повторное убирает его; можно выбрать несколько разных. Это выбор позиций, а не количество одинаковых порций.</p><p>Статусы независимы по питаниям: принятый заказ, «Позже», «Подано». Не отмечайте подачу заранее. Для изменения уже поданного заказа и добавления блюда сверх остатка требуется подтверждение. Предупреждение о дефиците не подтверждает фактическое наличие.</p></details>
+      <details class="settings-guide"><summary>3. Карточка гостя и ограничения</summary><p>Во вкладке «Гость» заполните имя, запишите аллергии, пожелания и режим отдыха. Выберите аперитивы. Эти данные хранятся только в текущем браузере.</p><p>Переключатель <strong>RU | EN</strong> под вкладками карточки меняет только названия блюд, напитков, десертов, чая и кофе, добавок и категорий напитков — для быстрого заказа иностранному гостю. Подписи, кнопки и статусы остаются русскими; в заказ и документы записываются русские названия. При переходе к другому креслу язык сбрасывается на русский.</p><p class="settings-note">Поле аллергий — запись со слов гостя, не автоматическая проверка безопасности блюда. Состав сверяется с актуальной ТТК и маркировкой. «Не будить» исключает неподанное питание из списка «Сейчас» на кухне, но не означает, что питание уже подано.</p></details>
+      <details class="settings-guide"><summary>4. Питание, напитки и статусы</summary><p>Во вкладках «Питание 1 / 2» выберите закуску и горячее. Второе питание показывается, только если предусмотрено рейсом. Списки напитков и чая/кофе раскрываются отдельно. Нажатие добавляет напиток, повторное убирает его; можно выбрать несколько разных. Это выбор позиций, а не количество одинаковых порций. В режиме EN названия блюд, напитков, чая и кофе, добавок, салатов, супов и десертов (включая «Отказ от десерта» и подачу «Вместе / Раздельно») показываются по-английски, а сохранённый выбор остаётся русским.</p><p>Статусы независимы по питаниям: принятый заказ, «Позже», «Подано». Не отмечайте подачу заранее. Для изменения уже поданного заказа и добавления блюда сверх остатка требуется подтверждение. Предупреждение о дефиците не подтверждает фактическое наличие.</p></details>
       <details class="settings-guide"><summary>5. Сверка и переход между гостями</summary><p>«Далее» и верхняя стрелка вперёд сначала показывают сверку заполненного заказа. Повторите выбор гостю, затем подтвердите переход или вернитесь к карточке. На последнем кресле подтверждение возвращает к салону; перехода по кругу нет. Верхняя стрелка назад открывает предыдущее кресло.</p><p>На телефоне свайп влево по свободной части шапки вызывает такой же переход со сверкой; вправо — предыдущее кресло. Потяните серую ручку вниз для закрытия. Прокрутка блюд не закрывает карточку. На планшете и ПК используйте кнопки. При уменьшении движения в системе карточка не смещается за пальцем.</p></details>
-      <details class="settings-guide"><summary>6. Двойной заказ</summary><p>В «Салоне» нажмите «Двойной заказ», выберите два кресла и откройте пару. На широком экране обе карточки видны сразу, на узком переключайтесь кнопками с номерами кресел.</p><p>Заказы и ограничения заполняются отдельно; ничего не копируется между креслами. Нажмите «Сверить оба заказа», проверьте выбор с каждым гостем и сохраните оба заказа на устройстве. До сохранения изменения остаются в черновиках.</p></details>
-      <details class="settings-guide"><summary>7. Меню и справочник</summary><p>«Меню» в карточке открывает отдельный экран блюд и напитков для гостя. Там нет имён, номеров кресел, заметок и остатков. Закрытие возвращает к прежней карточке и прокрутке.</p><p>Раздел «Гид» — справочник блюд и напитков, не подтверждённая карта аллергенов.</p></details>
+      <details class="settings-guide"><summary>6. Двойной заказ</summary><p>В «Салоне» нажмите «Двойной заказ», выберите два кресла и откройте пару. На широком экране обе карточки видны сразу, на узком переключайтесь кнопками с номерами кресел.</p><p>Заказы и ограничения заполняются отдельно; ничего не копируется между креслами. Нажмите «Сверить оба заказа», проверьте выбор с каждым гостем и сохраните оба заказа на устройстве. До сохранения изменения остаются в черновиках. Переключатель RU | EN в окне пары действует на оба черновика и на их сверку; при открытии пары язык сбрасывается на русский.</p></details>
+      <details class="settings-guide"><summary>7. Меню и справочник</summary><p>Названия блюд и напитков из выбранного рациона показываются в карточке гостя и в окне пары. Переключатель RU | EN переводит только названия ассортимента, включая чип пары к блюду и «Состав блюд» (только названия, состав остаётся русским). Печать, «Кухня», сверка и JSON-копии всегда остаются русскими. Если для старой позиции перевода нет, показывается русское название.</p><p>Раздел «Гид» — справочник блюд и напитков, не подтверждённая карта аллергенов.</p></details>
       <details class="settings-guide"><summary>8. Кухня и бланк</summary><p>На «Кухне» блюда и напитки сгруппированы по очередности подачи; проверяйте выбранное питание и статусы. Аперитивы показаны полным списком, отдельного статуса их подачи нет. Во вкладке «Бланк» доступны текстовый экспорт, JSON и печать A4/A5. Печатные и скачанные заказы могут содержать персональные данные: защищайте их по правилам авиакомпании.</p></details>
       <details class="settings-guide"><summary>9. Сохранение, JSON и перенос</summary><p>«Сохранено на устройстве» означает успешную запись в локальное хранилище. «Рейс и данные» → «Копия заказов» скачивает JSON <strong>всех</strong> сохранённых рейсов. Восстановление проверяет файл и после подтверждения <strong>заменяет все рейсы</strong> в этом браузере — перед ним сохраните текущую копию.</p><p>Данные не синхронизируются между телефонами, браузерами или способами запуска. Для переноса используйте JSON. Старые версии не понимают дополнительные напитки и могут потерять их при пересохранении. «Приложение без заказов» — чистый HTML, не копия данных.</p><p class="settings-note">Красная ошибка сохранения: не закрывайте страницу. Скачайте JSON из текущего состояния, затем устраните причину. При конфликте вкладок сохраните копию и перезагрузите данные. Не очищайте хранилище для исправления ошибки.</p></details>
       <details class="settings-guide"><summary>10. Обновление, офлайн и устранение проблем</summary><p>В «Обновление» проверьте наличие версии с интернетом. Красная кнопка появляется, когда новая версия полностью подготовлена. Завершите обслуживание, сохраните JSON, закройте другие вкладки и примените обновление. Перезагрузится только этот экран, заказы не удаляются.</p><p>«Готово к работе без сети» относится к файлам приложения, не к резервной копии заказов. Перед каждым рейсом проверьте запуск с иконки в авиарежиме. Если копия неполна, подключитесь к сети и выполните подготовку. Без заранее подготовленной копии первый запуск без сети невозможен.</p><p>Если кнопки или клавиатура закрывают поля, проверьте поворот и системный масштаб на своём устройстве. При проблеме записи сохраните JSON. Удаление данных сайта, приватный режим или очистка ОС могут привести к потере заказов. Ничего не удаляйте во время обслуживания.</p></details>
-      <details class="settings-guide"><summary>11. Очистка и конфиденциальность</summary><p>«Очистить кресло» очищает его карточку; отмена доступна ограниченное время. В «Рейсах» можно удалить ненужный рейс после подтверждения. Сброс всех заказов относится к текущему рейсу — сначала сделайте копию.</p><p>Заказы остаются на устройстве и не отправляются на сервер. Исходный код и встроенные меню публичны, но рабочие заказы не публикуются. JSON не зашифрован; хранение, передача, печать и удаление должны соответствовать правилам авиакомпании. Официального допуска или проверки безопасности питания приложение не предоставляет.</p></details>
+      <details class="settings-guide"><summary>11. Очистка и конфиденциальность</summary><p>«Очистить кресло» очищает его карточку; отмена доступна ограниченное время. В «Рейсах» можно удалить ненужный рейс после подтверждения. В «Рейс и данные» → «Закончить рейс» очищает заказы всех кресел и фактическую загрузку текущего рейса после подтверждения в диалоге; рацион, компоновка, число рационов, дата и номер рейса сохраняются, другие рейсы не затрагиваются. Перед завершением можно скачать JSON-копию из диалога; отмена доступна 15 секунд. Сброс всех заказов в «Компоновке салона» относится к текущему рейсу — сначала сделайте копию.</p><p>Заказы остаются на устройстве и не отправляются на сервер. Исходный код и встроенные меню публичны, но рабочие заказы не публикуются. JSON не зашифрован; хранение, передача, печать и удаление должны соответствовать правилам авиакомпании. Официального допуска или проверки безопасности питания приложение не предоставляет.</p></details>
     </section>
     <section data-settings-panel="update" aria-labelledby="settingsUpdateTitle" hidden>
       <p class="settings-kicker">ВЕРСИЯ ПРИЛОЖЕНИЯ</p><h3 id="settingsUpdateTitle">Обновление на этом устройстве</h3>
@@ -2912,7 +3457,7 @@ function settingsHelpHtml() {
       <p class="settings-kicker">РАБОЧИЕ ИНСТРУМЕНТЫ</p><h3 id="settingsFlightTitle">Рейс и данные</h3>
       <div id="phoneFlightControls"></div>
       <p class="subtle settings-flight-hint">Схема салона и рацион выбираются вручную по фактической загрузке: номер рейса и распорядок не ограничивают выбор.</p>
-      ${renderFlightReviewDisclosure()}<h4>Сохранение и перенос</h4><div id="phoneBackupControls"></div><div id="phonePrivacyNote"></div>
+      ${renderFlightReviewDisclosure()}<div class="settings-card settings-finish"><h4>Завершение рейса</h4><p class="subtle">Очищает заказы всех кресел и фактическую загрузку. Рацион, компоновка и дата сохранятся.</p><button type="button" class="btn danger" id="btnFinishFlight">Закончить рейс</button></div><h4>Сохранение и перенос</h4><div id="phoneBackupControls"></div><div id="phonePrivacyNote"></div>
     </section>
   </div>`;
 }
@@ -4003,7 +4548,7 @@ function viewCleanCabin() {
    ============================================================================ */
 function renderDrinkSelector(targetPath, choices) {
   const catButtons = DRINK_CATS.map(c =>
-    `<button type="button" class="dcat-btn${activeDrinkCat === c.id ? " active" : ""}" data-dcat="${c.id}">${esc(displayName(c.label))}</button>`
+    `<button type="button" class="dcat-btn${activeDrinkCat === c.id ? " active" : ""}" data-dcat="${c.id}">${esc(assortmentLabel(c.label))}</button>`
   ).join("");
 
   const drinks = getFilteredDrinksByCat(activeDrinkCat);
@@ -4011,7 +4556,7 @@ function renderDrinkSelector(targetPath, choices) {
     const on = choices.includes(d.short);
     const badge = d.prio ? `<small style="opacity:.8;">★</small>` : "";
     return `<button type="button" class="chip${on ? " on" : ""}" data-path="${targetPath}" data-val="${esc(d.short)}" title="${esc(d.name)} (${d.ml} мл)">
-      <span>${esc(d.short)}</span>${badge}
+      <span>${esc(assortmentLabel(d.short))}</span>${badge}
     </button>`;
   }).join("");
 
@@ -4044,7 +4589,7 @@ function renderCourseStep(svcNum) {
   const zListHtml = zStats.map((st, idx) => `
     <div class="dish-row">
       <button type="button" class="dish-btn${sv.z === st.short ? " on" : ""}" data-path="${prefix}z" data-val="${esc(st.short)}">
-        <span>${esc(displayName(st.short))}</span>
+        <span>${esc(assortmentLabel(st.short))}</span>
         <span class="dish-rem${st.rem !== null && st.rem <= 0 && sv.z !== st.short ? " low" : ""}">${st.rem === null ? "Не указано" : `ост. ${st.rem}`}</span>
       </button>
     </div>
@@ -4053,7 +4598,7 @@ function renderCourseStep(svcNum) {
   const mListHtml = mStats.map((st, idx) => `
     <div class="dish-row">
       <button type="button" class="dish-btn${sv.m === st.short ? " on" : ""}" data-path="${prefix}m" data-val="${esc(st.short)}">
-        <span>${esc(displayName(st.short))}</span>
+        <span>${esc(assortmentLabel(st.short))}</span>
         <span class="dish-rem${st.rem !== null && st.rem <= 0 && sv.m !== st.short ? " low" : ""}">${st.rem === null ? "Не указано" : `ост. ${st.rem}`}</span>
       </button>
     </div>
@@ -4069,7 +4614,7 @@ function renderCourseStep(svcNum) {
   return `
     ${seatSafetyNotice(s, false)}
     ${sp.archived ? '<p class="safety-note">Этот заказ сохранён с прежним составом. Для нового заказа выберите актуальный рацион.</p>' : ""}
-    ${hasSoupService(sp) ? `<p class="subtle">${SOUP_SERVICE_ORDER}</p><details class="order-extra" data-order-extra="aperitif"><summary>Аперитив <span>${esc(drinkText(s,"ap"))}</span></summary>${renderDrinkSelector("ap", drinkChoices(s,"ap"))}</details>` : ""}
+    ${hasSoupService(sp) ? `<p class="subtle">${SOUP_SERVICE_ORDER}</p><details class="order-extra" data-order-extra="aperitif"><summary>Аперитив <span>${esc(assortmentDrinkText(s,"ap"))}</span></summary>${renderDrinkSelector("ap", drinkChoices(s,"ap"))}</details>` : ""}
     ${renderMealExtras(sp, sv, prefix)}
     <!-- Закуска -->
     <div class="field-group">
@@ -4087,7 +4632,7 @@ function renderCourseStep(svcNum) {
     <div class="field-group">
       <div class="field-label">
         <span>Горячее блюдо</span>
-        ${pairing ? `<button type="button" class="chip gold-chip${activeDrinkVal.includes(pairing.drink) ? " on" : ""}" data-path="${activeDrinkTarget}" data-val="${esc(pairing.drink)}">${esc(displayName(pairing.label))}</button>` : ""}
+        ${pairing ? `<button type="button" class="chip gold-chip${activeDrinkVal.includes(pairing.drink) ? " on" : ""}" data-path="${activeDrinkTarget}" data-val="${esc(pairing.drink)}">${esc(assortmentPairingLabel(pairing))}</button>` : ""}
       </div>
       <div class="dish-list">${mListHtml}</div>
       ${renderDishComposition(mStats, "m")}
@@ -4095,14 +4640,14 @@ function renderCourseStep(svcNum) {
     ` : ""}
 
     <!-- Напиток к трапезе (с категориями) -->
-    <details class="order-extra" data-order-extra="drinks"><summary>Напитки к блюдам <span>${esc([sv.zd && ("Зак: " + drinkText(sv,"zd")),sv.md && ("Гор: " + drinkText(sv,"md"))].filter(Boolean).join(" · ") || "Выбрать")}</span></summary><div class="field-group">
+    <details class="order-extra" data-order-extra="drinks"><summary>Напитки к блюдам <span>${esc([sv.zd && ("Зак: " + assortmentDrinkText(sv,"zd")),sv.md && ("Гор: " + assortmentDrinkText(sv,"md"))].filter(Boolean).join(" · ") || "Выбрать")}</span></summary><div class="field-group">
       <div class="chips" role="group" aria-label="К какому блюду напиток"><button type="button" class="chip${activeDrinkTarget.endsWith("zd") ? " on" : ""}" data-drink-target="${svcNum}:zd">К закуске</button><button type="button" class="chip${activeDrinkTarget.endsWith("md") ? " on" : ""}" data-drink-target="${svcNum}:md">К горячему</button></div>
       ${renderDrinkSelector(activeDrinkTarget, activeDrinkVal)}
     </div>
 
     </details>
     <!-- Чай / Кофе и Десерт -->
-    <details class="order-extra" data-order-extra="tea"><summary>Чай / кофе <span>${esc(drinkText(sv,"t"))}</span></summary><div class="field-group">
+    <details class="order-extra" data-order-extra="tea"><summary>Чай / кофе <span>${esc(assortmentDrinkText(sv,"t"))}</span></summary><div class="field-group">
       <div class="field-label">
         <span>Чай / Кофе</span>
       </div>
@@ -4116,6 +4661,7 @@ function renderCourseStep(svcNum) {
 }
 
 function renderStepSheet() {
+  syncAssortmentLanguage();
   const entryView = captureOrderEntryView();
   const s = getSeat(activeSeatId);
   const allIds = getAllSeatIds();
@@ -4165,9 +4711,9 @@ function renderStepSheet() {
       <div class="field-group">
         <div class="field-label">
           <span>${uiIcon("wine")} Аперитив</span>
-          <span style="color:var(--ink-2); text-transform:none;">${esc(drinkText(s,"ap") || "не выбран")}</span>
+          <span style="color:var(--ink-2); text-transform:none;">${esc(assortmentDrinkText(s,"ap") || "не выбран")}</span>
         </div>
-        <details class="order-extra" data-order-extra="aperitif"><summary>Выбор аперитива <span>${esc(drinkText(s,"ap"))}</span></summary>${renderDrinkSelector("ap", drinkChoices(s,"ap"))}</details>
+        <details class="order-extra" data-order-extra="aperitif"><summary>Выбор аперитива <span>${esc(assortmentDrinkText(s,"ap"))}</span></summary>${renderDrinkSelector("ap", drinkChoices(s,"ap"))}</details>
       </div>
 
       ${renderTablet(s)}
@@ -4523,12 +5069,12 @@ function renderSeatProgress(seat) {
 }
 function renderHotDrinkOptions(course, prefix) {
   const selected = drinkChoices(course,"t");
-  const chip = value => `<button type="button" class="chip${selected.includes(value) ? " on" : ""}" data-path="${prefix}t" data-val="${esc(value)}">${esc(displayName(value))}</button>`;
+  const chip = value => `<button type="button" class="chip${selected.includes(value) ? " on" : ""}" data-path="${prefix}t" data-val="${esc(value)}">${esc(assortmentLabel(value))}</button>`;
   const group = (label,items) => `<div class="hot-group"><p class="field-label">${label}</p><div class="chips">${items.map(chip).join("")}</div></div>`;
   const legacy = selected.filter(value => !TEA_LIST.includes(value));
   return group("Чай",TEA_LIST.filter(value => value.startsWith("Чай"))) + group("Кофе и какао",TEA_LIST.filter(value => !value.startsWith("Чай"))) +
     (legacy.length ? group("В сохранённом заказе · снять выбор",legacy) : "") +
-    `<div class="hot-group"><p class="field-label">Добавки к заказу горячих напитков</p><div class="chips">${TEA_ADDONS.map(value => { const on = course.tAddons?.includes(value) || false; return `<button type="button" class="chip${on ? " on" : ""}" data-tea-addon="${esc(value)}" aria-pressed="${on}" ${selected.length ? "" : "disabled"}>${esc(value)}</button>`; }).join("")}</div><p class="subtle">${selected.length ? "Добавки отмечаются для всего заказа горячих напитков этого питания." : "Сначала выберите горячий напиток."}</p></div>`;
+    `<div class="hot-group"><p class="field-label">Добавки к заказу горячих напитков</p><div class="chips">${TEA_ADDONS.map(value => { const on = course.tAddons?.includes(value) || false; return `<button type="button" class="chip${on ? " on" : ""}" data-tea-addon="${esc(value)}" aria-pressed="${on}" ${selected.length ? "" : "disabled"}>${esc(assortmentLabel(value))}</button>`; }).join("")}</div><p class="subtle">${selected.length ? "Добавки отмечаются для всего заказа горячих напитков этого питания." : "Сначала выберите горячий напиток."}</p></div>`;
 }
 function toggleTeaAddon(course, value) {
   if (!course?.t || !TEA_ADDONS.includes(value)) return false;
@@ -4669,7 +5215,7 @@ function serviceExtraRows(course) {
 function tabletLabel(seat) { return seat.tablet ? 'Выдано' : 'Не выдано'; }
 function serviceChoiceGroup(label, path, values, selected) {
   if (!values.length) return '';
-  return `<section class="field-group"><p class="field-label">${label}</p><div class="chips" role="group" aria-label="${label}">${values.map(([value,text]) => `<button type="button" class="chip service-choice${selected === value ? ' on' : ''}" style="min-height:44px" data-path="${path}" data-val="${esc(value)}" aria-pressed="${selected === value}">${selected === value ? '✓ ' : ''}${esc(text)}</button>`).join('')}</div></section>`;
+  return `<section class="field-group"><p class="field-label">${label}</p><div class="chips" role="group" aria-label="${label}">${values.map(([value,text]) => `<button type="button" class="chip service-choice${selected === value ? ' on' : ''}" style="min-height:44px" data-path="${path}" data-val="${esc(value)}" aria-pressed="${selected === value}">${selected === value ? '✓ ' : ''}${esc(assortmentLabel(text))}</button>`).join('')}</div></section>`;
 }
 function renderTablet(seat) {
   return `<button type="button" class="btn tablet-switch${seat.tablet ? ' on' : ''}" role="switch" aria-label="Планшет выдан" aria-checked="${!!seat.tablet}" data-path="tablet" data-val="${seat.tablet ? 'returned' : 'issued'}"><span>Планшет ЦВУ</span><span aria-hidden="true">${tabletLabel(seat)}</span></button>`;
@@ -4699,7 +5245,7 @@ function wishPreview(seat) {
 function renderDishComposition(items, field) {
   items = items.filter(item => item.full);
   if (!items.length) return '';
-  return `<details class="order-extra dish-composition" data-order-extra="composition-${field}"><summary aria-label="Состав блюд: ${field === 'z' ? 'закуски' : 'горячее'}">Состав блюд</summary><div class="field-group"><p class="safety-note">Состав и аллергены сверяйте по актуальной ТТК и маркировке.</p><dl>${items.map(item => `<dt>${esc(displayName(item.short))}</dt><dd>${esc(item.full)}</dd>`).join('')}</dl></div></details>`;
+  return `<details class="order-extra dish-composition" data-order-extra="composition-${field}"><summary aria-label="Состав блюд: ${field === 'z' ? 'закуски' : 'горячее'}">Состав блюд</summary><div class="field-group"><p class="safety-note">Состав и аллергены сверяйте по актуальной ТТК и маркировке.</p><dl>${items.map(item => `<dt>${esc(assortmentLabel(item.short))}</dt><dd>${esc(item.full)}</dd>`).join('')}</dl></div></details>`;
 }
 function addWish(seat, value) {
   if (!seat.cvu.split(', ').includes(value)) seat.cvu = [seat.cvu,value].filter(Boolean).join(', ').slice(0,1000);
@@ -4894,6 +5440,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initSheetGestures();
   initTogetherOrder();
   initDocumentSchedules();
+  initAssortmentLanguage();
+  initEndFlight();
   renderAll();
   if (!storageConflict) saveState();
   const byId = id => document.getElementById(id);
@@ -4990,7 +5538,7 @@ document.addEventListener("DOMContentLoaded", () => {
       clean.querySelector("#settingsUpdateState").textContent = "Автономный HTML · обновление по сети недоступно";
       clean.querySelector("#settingsUpdateControls").hidden = true;
       for (const id of ["offlineUpdateNote","offlineUpdateHint","btnApplyOfflineUpdate","btnCheckAppUpdate","btnPrepareOffline"]) clean.querySelector("#"+id).hidden = true;
-      for (const id of ["mainView","sheetContent","sheetActions","sheetQuickSummary","modalBox","printArea","toast","flightSummaryPill"]) {
+      for (const id of ["mainView","sheetContent","sheetActions","sheetQuickSummary","assortmentLangRow","modalBox","printArea","toast","flightSummaryPill"]) {
         const el = clean.querySelector("#"+id); if (el) el.replaceChildren();
       }
       clean.querySelectorAll("input").forEach(el => el.removeAttribute("value"));
