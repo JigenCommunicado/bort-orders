@@ -831,14 +831,18 @@ h1 { font-size:var(--text-screen); font-weight:700; line-height:1.2; letter-spac
 .settings-guide[open] { padding-bottom:14px; }
 .settings-guide p + p,.settings-guide p + ol { margin-top:12px; }
 .settings-guide ol { margin-top:6px; }
-.settings-box .top-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; width:100%; margin:0; }
-.settings-box .date-control { display:flex; flex-direction:row; grid-column:1 / -1; align-items:center; justify-content:space-between; border:0; padding:0 12px; margin:0; background:var(--surface-2); border-radius:10px; font-size:13px; }
+/* Flight & data: primary meal action, date row, then two equal secondary actions. */
+.settings-box .top-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; margin:0; }
+.settings-box #btnChooseMeal { grid-column:1 / -1; order:0; width:100%; min-height:var(--primary-height); padding:8px 12px; font-size:var(--text-control); }
+.settings-box .date-control { display:flex; flex-direction:row; grid-column:1 / -1; order:1; align-items:center; justify-content:space-between; border:0; padding:0 12px; margin:0; background:var(--surface-2); border-radius:10px; font-size:13px; }
 .settings-box .date-control input { min-height:48px; max-width:170px; font-size:16px; }
 .settings-box .cycle-seg { display:flex; grid-column:1 / -1; justify-content:space-around; }
 .settings-box .cycle-btn { min-height:44px; flex:1; }
 .settings-box .icon-pill-btn { min-height:48px; font-size:13px; padding:8px 10px; }
-.settings-box #btnTheme { grid-column:1 / -1; width:auto; display:flex; gap:8px; }
+.settings-box #btnOpenEquipModal { order:2; width:100%; min-height:48px; gap:6px; }
+.settings-box #btnTheme { order:3; grid-column:auto; width:auto; min-height:48px; display:flex; justify-content:center; gap:8px; }
 .settings-box #btnTheme .phone-only { display:inline; }
+.settings-flight-hint { margin:0; }
 .settings-box .save-actions { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
 .settings-box .save-actions button { min-height:48px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; justify-content:flex-start; }
 .settings-box .local-notice { padding:0; font-size:12px; }
@@ -852,14 +856,14 @@ h1 { font-size:var(--text-screen); font-weight:700; line-height:1.2; letter-spac
   #modalBox.settings-box { border-radius:16px; }
   .settings-box .phone-tools-heading { padding:12px; }
   .settings-box .phone-tools-heading h2 { font-size:28px; }
-  .settings-nav { padding:0 10px 10px; gap:3px; }
-  .settings-nav button { font-size:var(--text-support); padding:6px 3px; }
+  .settings-nav { display:flex; gap:2px; padding:0 8px 10px; }
+  .settings-nav button { flex:1 1 auto; font-size:clamp(11.5px, 3.05vw, 13px); padding:6px 3px; white-space:nowrap; overflow-wrap:normal; }
   .settings-body { padding:14px 12px; }
   .settings-body h3 { font-size:22px; }
 }
 @media(max-width:359px) {
-  .settings-nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .settings-nav button { font-size:12px; }
+  .settings-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; }
+  .settings-nav button { font-size:12px; white-space:normal; }
 }
 /* Tablet header keeps the primary action next to settings; secondary tools stay in settings. */
 @media(min-width:768px) and (max-width:1024px) and (min-height:501px) {
@@ -976,6 +980,39 @@ h1 { font-size:var(--text-screen); font-weight:700; line-height:1.2; letter-spac
   .manual-meal-choice { min-width:48px; padding-inline:11px; }
 }
 
+/* Fixed heading and action bar: only the dialog content scrolls, so nothing shows through the buttons. */
+#modalBox[data-entry-dialog="manual-meal"],
+#modalBox:has(> .entry-dialog-scroll) { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
+#modalBox[data-entry-dialog="manual-meal"] > .modal-heading,
+#modalBox:has(> .entry-dialog-scroll) > .modal-heading { flex:none; margin-bottom:0; padding-bottom:14px; }
+#modalBox[data-entry-dialog="manual-meal"] > #manualMealForm { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; gap:0; }
+#manualMealForm > .manual-meal-picker { flex:1 1 auto; min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-top:2px; padding-bottom:2px; }
+#modalBox > .entry-dialog-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+#manualMealForm > .entry-dialog-actions,
+#modalBox:has(> .entry-dialog-scroll) > .entry-dialog-actions { position:static; flex:none; margin:0; padding:12px 0 calc(16px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); }
+
+/* Cabin equipment dialog: fixed heading and footer, only the fields scroll. */
+#modalBox.equip-box { display:flex; flex-direction:column; overflow:hidden; max-width:640px; padding:22px; }
+.equip-heading { align-items:flex-start; flex:none; margin-bottom:8px; }
+.equip-heading h2 { font-size:22px; }
+.equip-kicker { margin:0 0 3px; color:var(--gold); font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.equip-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; min-width:0; }
+.equip-intro { margin:0 0 10px; }
+.equip-current { margin:0 0 12px; padding:10px 12px; border-radius:10px; background:var(--surface-2); font-size:13px; overflow-wrap:anywhere; }
+.equip-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
+.equip-field { display:grid; gap:5px; min-width:0; }
+.equip-field > span { color:var(--muted); font-size:var(--text-label); font-weight:600; }
+.equip-field-wide { grid-column:1 / -1; }
+.equip-box .equip-actions { flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:12px 0 0; border-top:1px solid var(--line); background:var(--surface); }
+.equip-box .equip-actions .btn { min-height:44px; }
+@media(max-width:767px), (max-width:1019px) and (max-height:500px) {
+  #modalBox.equip-box { padding:18px 16px 0; }
+  .equip-box .equip-actions { padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:359px) {
+  .equip-grid { grid-template-columns:minmax(0,1fr); }
+  .equip-box .equip-actions .btn { flex:1 1 100%; }
+}
 /* Compact controls and scrollable dialogs for the order hand-off. */
 #btnFindFlight { flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; min-height:44px; padding:0; }
 #btnFindFlight .ic { width:20px; height:20px; }
@@ -1120,6 +1157,7 @@ body:has(#modalBack.open > [data-entry-dialog="guest-menu"]) #toast { visibility
 .pair-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .pair-pane { min-width:0; border:1px solid var(--line); border-radius:12px; padding:12px; }
 .pair-pane h3 { margin:0 0 12px; }
+.pair-pane > .field-group + .field-group,.pair-pane > .field-group + .tablet-switch,.pair-pane > .field-group + .order-extra,.pair-pane > .tablet-switch + .field-group,.pair-pane > .tablet-switch + .order-extra,.pair-pane > .order-extra + .field-group,.pair-pane > .order-extra + .order-extra { margin-top:10px; }
 .pair-steps,.pair-switch { margin-block:8px; }
 .pair-switch { display:none; }
 @media (max-width:760px) {
@@ -1518,6 +1556,13 @@ function menuLabel(spec) {
   const display=spec.displayCode || spec.code || '';
   return spec.variantLabel ? display+' · '+spec.variantLabel : display;
 }
+// Readable option text: the menu label and its title, without repeating the code already in the label.
+function equipmentOptionLabel(spec) {
+  if (!spec) return '';
+  const label=menuLabel(spec), title=spec.title || label;
+  const rest=title.split(' · ').slice(0,2).join(' · ');
+  return rest.includes(label) ? label+' — '+rest : label+' — '+title;
+}
 // A version record (for example LED:HM200.1-2-6h) has the base display code and
 // its own suffix; a cycle change resolves the base code for the new cycle only.
 function cycleSpecKey(key, cycle) {
@@ -1677,8 +1722,8 @@ function renderScheduleVariants() {
     const missing=unknownCabin || choices.some(c=>!c.length);
     const menus=unknownCabin ? tokens.slice(0,2).map((token,i)=> {
       const list=choices[i] || [];
-      return `<label>Рацион ${i+1} · код распорядка <strong>${esc(token)}</strong><select class="in" data-manual-schedule-menu="${i}"><option value="">${list.length?'Выберите точный код вручную':'Нет точной спецификации · сохранить код источника'}</option>${list.map(k=>`<option value="${esc(k)}">${esc(menuLabel(SPECS[k])+' — '+SPECS[k].title)}</option>`).join('')}</select></label>`;
-    }).join('') : choices.map((list,i)=>`<label>Питание ${i+1} · ${esc(tokens[i])}${/^[A-Z]+2$/.test(tokens[i])?' · сокращение источника: выберите точный рацион':''}<select class="in" data-schedule-menu="${i}"><option value="">Выберите меню ${esc(v.catering)}</option>${list.map(k=>`<option value="${esc(k)}"${list.length===1?' selected':''}>${esc(menuLabel(SPECS[k])+' — '+SPECS[k].title)}</option>`).join('')}</select></label>`).join('');
+      return `<label>Рацион ${i+1} · код распорядка <strong>${esc(token)}</strong><select class="in" data-manual-schedule-menu="${i}"><option value="">${list.length?'Выберите точный код вручную':'Нет точной спецификации · сохранить код источника'}</option>${list.map(k=>`<option value="${esc(k)}">${esc(equipmentOptionLabel(k))}</option>`).join('')}</select></label>`;
+    }).join('') : choices.map((list,i)=>`<label>Питание ${i+1} · ${esc(tokens[i])}${/^[A-Z]+2$/.test(tokens[i])?' · сокращение источника: выберите точный рацион':''}<select class="in" data-schedule-menu="${i}"><option value="">Выберите меню ${esc(v.catering)}</option>${list.map(k=>`<option value="${esc(k)}"${list.length===1?' selected':''}>${esc(equipmentOptionLabel(k))}</option>`).join('')}</select></label>`).join('');
     const source='Распорядок ОЗП · фактическую комплектацию подтвердите вручную';
     return `<details class="schedule-variant" data-variant="${esc(v.id)}"${matches?' open':''}><summary><strong>${esc(v.utc || 'Время не разобрано')} UTC · ${esc(v.route)}</strong><small>${esc(v.source.base)} · выдача ${esc(v.catering || 'не разобрана')} · ${matches?'Подходит по дате/дню':'Не подходит или требует сверки'}</small></summary><div class="schedule-variant-body"><p>${esc(source)}</p><dl><dt>Период действия</dt><dd>${esc(v.daysRaw)}</dd><dt>Коды из распорядка</dt><dd>${esc(v.business || '—')}</dd></dl>${v.issues.length?`<p class="safety-note">${v.issues.map(esc).join('<br>')}</p>`:''}${noBusiness?'<p class="safety-note">В этом варианте бизнес не предусмотрен. Комфорт и эконом не подставлены.</p>':''}${unsupported?'<p class="safety-note">Состав обслуживаний не распознан однозначно. Открытие заказа по этой строке заблокировано.</p>':''}${matches && !unsupported?`<div class="schedule-controls">${unknownCabin?`<label>Фактический тип ВС<input class="in" data-schedule-aircraft maxlength="160" placeholder="Введите тип по заданию на рейс"></label><label>Количество порций C<input class="in" data-schedule-seats type="number" min="1" max="60" placeholder="Введите количество порций"></label><label>Тип салона<select class="in" data-schedule-preset>${Object.keys(CABIN_PRESETS).map(key=>`<option value="${esc(key)}"${key===S.presetKey?' selected':''}>${esc(CABIN_PRESETS[key].name)}</option>`).join('')}</select></label>`:`<label>Фактический тип ВС<select class="in" data-schedule-aircraft><option value="">Выберите по заданию на рейс</option>${scheduleAircraftOptions(v).map(ac=>`<option value="${esc(ac)}">${esc(ac)}</option>`).join('')}</select></label><label>Фактическое число мест C<select class="in" data-schedule-seats><option value="">Выберите</option>${v.seats.filter(n=>n>0).map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label><input type="hidden" data-schedule-preset value="${esc(S.presetKey)}">`}${menus}</div>${missing?`<p class="safety-note">${unknownCabin?'Бортпроводник вручную подтверждает тип ВС, салон, число загруженных порций и точный код. Если спецификация кода не подключена, код источника сохранится без выдуманного состава блюд.':'Для базы '+esc(v.catering)+' / выбранного цикла нет полной спецификации. Другая база не подставляется.'}</p>`:''}<button type="button" class="btn primary" data-use-schedule="${esc(v.id)}">${missing?'Открыть с ручной комплектацией':'Применить выбранный вариант'}</button>`:''}<details><summary>Примечания строки</summary><p>${esc(v.notes || 'Отдельных примечаний в строке нет.')}</p></details></div></details>`;
   }).join('') : '<p class="safety-note">В предоставленных распорядках строки этого рейса не найдены. Старый сохранённый рейс можно продолжить через «Рейсы», но новое меню по предположению не создаётся.</p>';
@@ -1811,11 +1856,21 @@ function openEntryDialog(kind, opener, title, body, lang = "ru") {
   box.dataset.entryDialog = kind;
   box.lang = lang;
   box.innerHTML = `<div class="modal-heading"><h2 id="entryDialogTitle">${esc(title)}</h2><button type="button" class="icon-pill-btn" data-close-modal aria-label="${lang === "en" ? "Close" : "Закрыть"}">${uiIcon("close")}</button></div>${body}`;
+  // Direct action bars become a fixed footer: only the dialog content scrolls.
+  const heading = box.querySelector(".modal-heading");
+  const actions = [...box.children].find(child => child.classList.contains("entry-dialog-actions"));
+  if (actions) {
+    const scroll = document.createElement("div");
+    scroll.className = "entry-dialog-scroll";
+    [...box.children].forEach(child => { if (child !== heading && child !== actions) scroll.append(child); });
+    box.insertBefore(scroll, actions);
+  }
   modal.setAttribute("aria-labelledby","entryDialogTitle");
   modal.classList.add("open");
 }
 function clearEntryDialog() {
   const box = document.getElementById("modalBox");
+  box.classList.remove("equip-box");
   if (!box.dataset.entryDialog) return;
   delete box.dataset.entryDialog;
   box.removeAttribute("lang");
@@ -2061,7 +2116,7 @@ function renderManualMealOptions() {
   if (status) status.textContent = options.length ? `${options.length} код${options.length === 1 ? "" : options.length < 5 ? "а" : "ов"}` : "Выберите другой цикл.";
   const second = form.elements.manualMealSecond;
   const selected = options.includes(second.value) ? second.value : (form.dataset.initialSecond || '');
-  second.innerHTML = '<option value="">Без второго питания</option>' + options.map(key => `<option value="${esc(key)}">${esc((typeof menuLabel === "function" ? menuLabel(SPECS[key]) : (SPECS[key].displayCode || key)) + ' — ' + SPECS[key].title)}</option>`).join('');
+  second.innerHTML = '<option value="">Без второго питания</option>' + options.map(key => `<option value="${esc(key)}">${esc((typeof menuLabel === "function" ? menuLabel(SPECS[key]) : (SPECS[key].displayCode || key)) + ' — ' + (SPECS[key].title || '').split(' · ').slice(0, 2).join(' · '))}</option>`).join('');
   second.value = options.includes(selected) ? selected : '';
   form.elements.manualMealEnableSecond.checked = !!second.value;
   renderManualMealSummary();
@@ -2514,7 +2569,8 @@ function captureOrderEntryView() {
   const summary = focused?.matches("summary") ? focused.parentElement.dataset.orderExtra : null;
   const selection = focused && typeof focused.selectionStart === "number"
     ? {start:focused.selectionStart, end:focused.selectionEnd, direction:focused.selectionDirection || "none"} : null;
-  return {scroll:box.scrollTop, open:[...box.querySelectorAll("[data-order-extra][open]")].map(e => e.dataset.orderExtra),focusAttrs,summary,selection};
+  const summaryHeight = document.getElementById("sheetQuickSummary")?.getBoundingClientRect().height || 0;
+  return {scroll:box.scrollTop, summaryHeight, open:[...box.querySelectorAll("[data-order-extra][open]")].map(e => e.dataset.orderExtra),focusAttrs,summary,selection};
 }
 function finishOrderEntryView(view) {
   const box = document.getElementById("sheetContent");
@@ -2559,7 +2615,11 @@ function finishOrderEntryView(view) {
       }
     }
   }
-  box.scrollTop = view ? view.scroll : 0;
+  // The context line above the list can appear or disappear after a choice. Compensate its
+  // height so the dish under the finger stays in place instead of sliding by a line.
+  const summaryHeight = summary.getBoundingClientRect().height || 0;
+  const shift = view ? summaryHeight - (view.summaryHeight || 0) : 0;
+  box.scrollTop = Math.max(0, (view ? view.scroll : 0) + shift);
 }
 function refreshGuestSummary(seat) {
   const name = document.querySelector('#sheetQuickSummary .pos-summary-guest');
@@ -2642,7 +2702,7 @@ function restorePhoneTools() {
   phoneToolHomes = [];
   const box = document.getElementById("modalBox");
   if (box?.classList.contains("settings-box")) document.getElementById("modalBack").removeAttribute("aria-labelledby");
-  box?.classList.remove("phone-tools-box","flight-review-box","settings-box");
+  box?.classList.remove("phone-tools-box","flight-review-box","settings-box","equip-box");
   document.getElementById("btnPhoneMenu")?.setAttribute("aria-expanded","false");
   return wasOpen;
 }
@@ -2850,7 +2910,9 @@ function settingsHelpHtml() {
     </section>
     <section data-settings-panel="flight" aria-labelledby="settingsFlightTitle" hidden>
       <p class="settings-kicker">РАБОЧИЕ ИНСТРУМЕНТЫ</p><h3 id="settingsFlightTitle">Рейс и данные</h3>
-      <button type="button" class="btn primary" data-open-cabin-layout>Компоновка салона</button><p class="subtle">Выберите схему вручную по фактическому салону. Номер рейса и распорядок не ограничивают выбор.</p><div id="phoneFlightControls"></div>${renderFlightReviewDisclosure()}<h4>Сохранение и перенос</h4><div id="phoneBackupControls"></div><div id="phonePrivacyNote"></div>
+      <div id="phoneFlightControls"></div>
+      <p class="subtle settings-flight-hint">Схема салона и рацион выбираются вручную по фактической загрузке: номер рейса и распорядок не ограничивают выбор.</p>
+      ${renderFlightReviewDisclosure()}<h4>Сохранение и перенос</h4><div id="phoneBackupControls"></div><div id="phonePrivacyNote"></div>
     </section>
   </div>`;
 }
@@ -2867,9 +2929,6 @@ function initSettingsHelp() {
   document.getElementById("modalBox").addEventListener("click",event => {
     if (event.target.closest("[data-settings-section]")) {
       const section = event.target.closest("[data-settings-section]"); selectSettingsSection(section.dataset.settingsSection); return;
-    }
-    if (event.target.closest("[data-open-cabin-layout]")) {
-      document.getElementById("btnOpenEquipModal")?.click(); return;
     }
     const jump = event.target.closest("[data-settings-jump]");
     if (jump) { selectSettingsSection(jump.dataset.settingsJump,true); return; }
@@ -4015,7 +4074,7 @@ function renderCourseStep(svcNum) {
     <!-- Закуска -->
     <div class="field-group">
       <div class="field-label">
-        <span>Закуска (${esc(sp.code)})</span>
+        <span>Закуска (${esc(typeof menuLabel === "function" ? menuLabel(sp) : (sp.displayCode || sp.code))})</span>
       </div>
       <div class="dish-list">${zListHtml}</div>
       ${renderDishComposition(zStats, "z")}
@@ -4194,55 +4253,39 @@ function openEquipModal() {
   const replacingPhoneTools = restorePhoneTools();
   const modalBack = document.getElementById("modalBack");
   const modalBox = document.getElementById("modalBox");
+  const rationOption = (k, selected) => {
+    const spec = SPECS[k];
+    if (typeof equipmentOptionLabel === "function") return `<option value="${esc(k)}"${selected ? " selected" : ""}>${esc(equipmentOptionLabel(spec))}</option>`;
+    const label = typeof menuLabel === "function" ? menuLabel(spec) : (spec.displayCode || k);
+    const title = spec.title || spec.displayCode || k;
+    return `<option value="${esc(k)}"${selected ? " selected" : ""}>${esc(title.includes(label) ? label + " — " + title : label + " — " + title.split(" · ").slice(0, 2).join(" · "))}</option>`;
+  };
   modalBox.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:start; gap:10px; margin-bottom:12px;">
+    <div class="modal-heading equip-heading">
       <div>
-        <div style="font-size:11px; font-weight:800; color:var(--gold); text-transform:uppercase;">БОРТ · НАСТРОЙКА САЛОНА</div>
-        <h3 style="font-size:18px; font-weight:800;">Компоновка салона</h3>
-        <p class="subtle" style="margin:4px 0 0;">Выберите фактическую схему кресел и количество рационов. Это отдельная настройка салона, не поиск рейса.</p>
+        <p class="equip-kicker">БОРТ · НАСТРОЙКА САЛОНА</p>
+        <h2 id="equipTitle">Компоновка салона</h2>
       </div>
-      <button type="button" class="icon-pill-btn" data-close-modal="1">✕</button>
+      <button type="button" class="icon-pill-btn" data-close-modal="1" aria-label="Закрыть настройку салона">${uiIcon("close")}</button>
     </div>
-
-    <div style="padding:10px 12px; border-radius:10px; background:var(--surface-2); font-size:13px; margin-bottom:12px;">
-      <b>Текущая схема:</b> ${esc(CABIN_PRESETS[S.presetKey]?.name || "Пользовательская схема")} · ${esc(getAllSeatIds().length)} мест
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
-      <div>
-        <label style="font-size:11.5px; font-weight:700; color:var(--muted);">Загружено рационов</label>
-        <input type="number" class="in" id="modRations" min="1" max="60" value="${esc(S.rations)}">
-      </div>
-      <div>
-        <label style="font-size:11.5px; font-weight:700; color:var(--muted);">Схема салона</label>
-        <select class="in" id="modPreset">
-          ${Object.keys(CABIN_PRESETS).map(k => `<option value="${k}"${S.presetKey === k ? " selected" : ""}>${esc(CABIN_PRESETS[k].name)}</option>`).join("")}
-        </select>
+    <div class="equip-scroll" id="equipScroll">
+      <p class="subtle equip-intro">Выберите фактическую схему кресел и количество рационов. Это отдельная настройка салона, не поиск рейса.</p>
+      <p class="equip-current"><b>Текущая схема:</b> ${esc(CABIN_PRESETS[S.presetKey]?.name || "Пользовательская схема")} · ${esc(getAllSeatIds().length)} мест</p>
+      <div class="equip-grid">
+        <label class="equip-field"><span>Загружено рационов</span><input type="number" class="in" id="modRations" min="1" max="60" inputmode="numeric" value="${esc(S.rations)}"></label>
+        <label class="equip-field"><span>Схема салона</span><select class="in" id="modPreset">${Object.keys(CABIN_PRESETS).map(k => `<option value="${esc(k)}"${S.presetKey === k ? " selected" : ""}>${esc(CABIN_PRESETS[k].name)}</option>`).join("")}</select></label>
+        <label class="equip-field"><span>Рацион Питания 1</span><select class="in" id="modSpec1">${documentEquipmentMenuKeys().map(k => rationOption(k, S.spec1Code === k)).join("")}</select></label>
+        <label class="equip-field"><span>Рацион Питания 2</span><select class="in" id="modSpec2"><option value="">Без 2-го питания</option>${documentEquipmentMenuKeys().map(k => rationOption(k, S.spec2Code === k)).join("")}</select></label>
+        <label class="equip-field equip-field-wide"><span>Цикл меню (при смене обновит рационы)</span><select class="in" id="modCycle">${[1,2,3,4].map(n => `<option value="${n}"${S.cycle === n ? " selected" : ""}>Цикл ${n}</option>`).join("")}</select></label>
       </div>
     </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
-      <div>
-        <label style="font-size:11.5px; font-weight:700; color:var(--muted);">Рацион Питания 1</label>
-        <select class="in" id="modSpec1">
-          ${documentEquipmentMenuKeys().map(k => `<option value="${k}"${S.spec1Code === k ? " selected" : ""}>${k} — ${esc(SPECS[k].title)}</option>`).join("")}
-        </select>
-      </div>
-      <div>
-        <label style="font-size:11.5px; font-weight:700; color:var(--muted);">Рацион Питания 2</label>
-        <select class="in" id="modSpec2">
-          <option value="">Без 2-го питания</option>
-          ${documentEquipmentMenuKeys().map(k => `<option value="${k}"${S.spec2Code === k ? " selected" : ""}>${k} — ${esc(SPECS[k].title)}</option>`).join("")}
-        </select>
-      </div>
-    </div>
-
-    <label class="field-group" style="margin-bottom:16px"><span class="field-label">Цикл меню (при смене обновит рационы)</span><select class="in" id="modCycle">${[1,2,3,4].map(n => `<option value="${n}"${S.cycle === n ? " selected" : ""}>Цикл ${n}</option>`).join("")}</select></label>
-    <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn danger" id="btnResetAllOrders">🗑️ Очистить все заказы</button>
+    <div class="equip-actions">
+      <button type="button" class="btn danger" id="btnResetAllOrders">Очистить все заказы</button>
       <button type="button" class="btn primary" id="btnSaveEquip">Сохранить</button>
     </div>
   `;
+  modalBox.classList.add("equip-box");
+  modalBox.setAttribute("aria-labelledby", "equipTitle");
   modalBack.classList.add("open");
   if (replacingPhoneTools) focusPhoneDialog();
 }
@@ -4298,7 +4341,7 @@ function viewCleanGalley() {
     const renderExtras = (titleFilter) => [...extras.values()].filter(({title}) => !titleFilter || title === titleFilter).map(({title,name,groups}) => `<div class="galley-row"><div class="galley-row-top"><strong>${esc(title)}: ${esc(name)}</strong><b>${groups.now.length + groups.later.length + groups.served.length}</b></div>${groupLabels(groups)}</div>`).join("");
     const extraRows = renderExtras();
     const orderedDishes = soupService ? `<p class="subtle">${SOUP_SERVICE_ORDER}</p>${renderExtras('Салат')}${dishBlock('z')}${renderExtras('Суп')}${dishBlock('m')}` : dishBlock('m') + dishBlock('z');
-    return `<section class="card"><p class="eyebrow">ПИТАНИЕ ${n} · ${esc(sp.code)}</p><h2 style="font-size:20px;margin-top:6px">Разогрев и подача</h2><p class="subtle">Заказано / загружено. Уже поданные блюда не включены в «Сейчас».</p>${orderedDishes}${!soupService ? `<h3 style="font-size:13px;margin-top:20px">Дополнительные позиции и формат подачи</h3>${extraRows || '<p class="subtle">Дополнительные позиции не заказаны</p>'}` : ""}<h3 style="font-size:13px;margin-top:20px">Напитки к блюдам</h3>${rows(drinks) || '<p class="subtle">Нет заказов напитков к блюдам</p>'}<section class="galley-hot"><h3>Горячие напитки</h3>${rows(hot) || '<p class="subtle">Нет заказов горячих напитков</p>'}<h4>Добавки · по креслам</h4>${rows(addons) || '<p class="subtle">Добавки не заказаны</p>'}</section>${soupService ? renderExtras('Десерт') : ''}</section>`;
+    return `<section class="card"><p class="eyebrow">ПИТАНИЕ ${n} · ${esc(typeof menuLabel === "function" ? menuLabel(sp) : (sp.displayCode || sp.code))}</p><h2 style="font-size:20px;margin-top:6px">Разогрев и подача</h2><p class="subtle">Заказано / загружено. Уже поданные блюда не включены в «Сейчас».</p>${orderedDishes}${!soupService ? `<h3 style="font-size:13px;margin-top:20px">Дополнительные позиции и формат подачи</h3>${extraRows || '<p class="subtle">Дополнительные позиции не заказаны</p>'}` : ""}<h3 style="font-size:13px;margin-top:20px">Напитки к блюдам</h3>${rows(drinks) || '<p class="subtle">Нет заказов напитков к блюдам</p>'}<section class="galley-hot"><h3>Горячие напитки</h3>${rows(hot) || '<p class="subtle">Нет заказов горячих напитков</p>'}<h4>Добавки · по креслам</h4>${rows(addons) || '<p class="subtle">Добавки не заказаны</p>'}</section>${soupService ? renderExtras('Десерт') : ''}</section>`;
   };
   const aperitifs = Object.create(null);
   const cocktailCounts = Object.create(null);
@@ -4375,7 +4418,7 @@ function buildA5TableHtml() {
   const blocks = [];
   for (let offset = 0; offset < ids.length; offset += 6) {
     const group = ids.slice(offset, offset + 6);
-    blocks.push(`<section class="print-page"><h2>${S.manualSetup ? `База ${esc(SPECS[S.spec1Code]?.source?.base || '—')} · ${esc(CABIN_PRESETS[S.presetKey]?.name || 'Салон')}` : `FV ${esc(S.flightNo)} · ${esc(S.date)} · ${esc(fl.route)}`}</h2><p>Цикл ${S.cycle} · Кресла ${group[0]}–${group[group.length-1]} · ${esc(S.spec1Code)}${S.spec2Code ? " / " + esc(S.spec2Code) : ""}</p>
+    blocks.push(`<section class="print-page"><h2>${S.manualSetup ? `База ${esc(SPECS[S.spec1Code]?.source?.base || '—')} · ${esc(CABIN_PRESETS[S.presetKey]?.name || 'Салон')}` : `FV ${esc(S.flightNo)} · ${esc(S.date)} · ${esc(fl.route)}`}</h2><p>Цикл ${S.cycle} · Кресла ${group[0]}–${group[group.length-1]} · ${esc(typeof menuLabel === "function" ? menuLabel(SPECS[S.spec1Code]) : S.spec1Code)}${S.spec2Code ? " / " + esc(typeof menuLabel === "function" ? menuLabel(SPECS[S.spec2Code]) : S.spec2Code) : ""}</p>
       <table class="orders-table"><thead><tr><th scope="col">Кресло / гость</th><th scope="col">Аперитив / пожелания</th><th scope="col">Питание 1</th>${S.spec2Code ? '<th scope="col">Питание 2</th>' : ""}</tr></thead><tbody>
       ${group.map(id => { const seat = getSeat(id); return `<tr><th scope="row">${esc(id)}<br>${esc(seat.name)}</th><td>${esc(drinkText(seat,"ap") || "—")}${seat.wake ? "<br>" + esc(seat.wake) : ""}${seat.allergy ? "<br><strong>⚠ Аллергии: " + esc(seat.allergy) + "</strong>" : ""}${seat.cvu ? "<br>" + esc(seat.cvu) : ""}${typeof tabletLabel === "function" && seat.tablet !== undefined ? "<br>Планшет: " + esc(tabletLabel(seat)) : ""}</td><td>${coursePrint(seat.s1,SPECS[S.spec1Code])}</td>${S.spec2Code ? "<td>"+coursePrint(seat.s2,SPECS[S.spec2Code])+"</td>" : ""}</tr>`; }).join("")}
       </tbody></table><p class="print-foot">Конфиденциально · Данные пассажиров · Страница ${Math.floor(offset/6)+1}/${Math.ceil(ids.length/6)}</p></section>`);
@@ -4385,7 +4428,7 @@ function buildA5TableHtml() {
 
 function buildOrderText() {
   const fl = getFlightContext().fl;
-  const heading = S.manualSetup ? `База ${SPECS[S.spec1Code]?.source?.base || '—'} · ${CABIN_PRESETS[S.presetKey]?.name || 'Салон'} · ${S.spec1Code} · Цикл ${S.cycle}` : `FV ${fl.no} · ${S.date} · ${fl.route} · Цикл ${S.cycle}`;
+  const heading = S.manualSetup ? `База ${SPECS[S.spec1Code]?.source?.base || '—'} · ${CABIN_PRESETS[S.presetKey]?.name || 'Салон'} · ${typeof menuLabel === "function" ? menuLabel(SPECS[S.spec1Code]) : S.spec1Code} · Цикл ${S.cycle}` : `FV ${fl.no} · ${S.date} · ${fl.route} · Цикл ${S.cycle}`;
   const out = [heading, "Конфиденциально. Данные пассажиров."];
   getAllSeatIds().forEach(id => {
     if (!isSeatUsed(id)) return;
@@ -4701,7 +4744,7 @@ function renderStockEditor() {
   return [1,2].map(n => {
     const code = S["spec"+n+"Code"];
     if (!code) return "";
-    return `<fieldset><legend>Питание ${n} · ${esc(code)}</legend>${["z","m"].map(field => getCourseDishStats(n,field).map((dish, i) => `<label class="stock-row"><span>${esc(dish.short)}<small class="subtle">${field === "z" ? "Закуска" : "Горячее"} · заказано ${dish.ordered}</small></span><input type="number" class="in" min="0" max="200" step="1" value="${dish.loaded ?? ""}" placeholder="Не указано" data-stock="${n}:${field}:${i}" aria-label="Загружено: ${esc(dish.short)}"></label>`).join("")).join("")}</fieldset>`;
+    return `<fieldset><legend>Питание ${n} · ${esc(typeof menuLabel === "function" ? menuLabel(SPECS[code]) : (SPECS[code]?.displayCode || code))}</legend>${["z","m"].map(field => getCourseDishStats(n,field).map((dish, i) => `<label class="stock-row"><span>${esc(dish.short)}<small class="subtle">${field === "z" ? "Закуска" : "Горячее"} · заказано ${dish.ordered}</small></span><input type="number" class="in" min="0" max="200" step="1" value="${dish.loaded ?? ""}" placeholder="Не указано" data-stock="${n}:${field}:${i}" aria-label="Загружено: ${esc(dish.short)}"></label>`).join("")).join("")}</fieldset>`;
   }).join("");
 }
 function openSessions() {
@@ -4772,7 +4815,7 @@ function legacySaveEquipment() {
   const menuBase = key => SPECS[key]?.source?.base || (key && !key.includes(":") ? "SVO" : "");
   if (codes.some((code,i) => code && (SPECS[code].cycle !== cycle || menuBase(code) !== menuBase(selectedCodes[i]) || SPECS[code].source?.conflict || isAncillaryMenu(SPECS[code]) || code.includes(":UNAVAILABLE.")))) { toast("Выберите основные рационы нужной базы и цикла."); return; }
   const futureMenu = [code1,code2].filter(Boolean).map(code => SPECS[code]).find(spec => spec.source?.effectiveFrom > (S.manualSetup ? today() : S.date));
-  if (futureMenu) { toast(`${futureMenu.code}: действует с ${futureMenu.source.effectiveFrom.split("-").reverse().join(".")}. Комплектация не изменена.`); return; }
+  if (futureMenu) { toast(`${typeof menuLabel === "function" ? menuLabel(futureMenu) : (futureMenu.displayCode || futureMenu.code)}: действует с ${futureMenu.source.effectiveFrom.split("-").reverse().join(".")}. Комплектация не изменена.`); return; }
   const newIds = [];
   for (let r=p.from; r<=p.to; r++) for (const l of p.letters) newIds.push(r+l);
   const removed = Object.keys(S.seats).filter(id => !newIds.includes(id) && isSeatUsed(id));
@@ -4799,7 +4842,7 @@ function confirmMenuFallback(flight, cycle, date = S.date) {
   }
   const future = bases.map(base => SPECS[resolveSpecCode(base,cycle)]).find(spec => spec.source?.effectiveFrom > date);
   if (future) {
-    toast(`${future.code}: в источнике действует с ${future.source.effectiveFrom.split("-").reverse().join(".")}. На выбранную дату меню не применено.`);
+    toast(`${typeof menuLabel === "function" ? menuLabel(future) : (future.displayCode || future.code)}: в источнике действует с ${future.source.effectiveFrom.split("-").reverse().join(".")}. На выбранную дату меню не применено.`);
     return false;
   }
   return true;
